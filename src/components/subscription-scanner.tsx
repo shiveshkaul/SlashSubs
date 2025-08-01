@@ -357,19 +357,19 @@ export default function SubscriptionScanner({ onSubscriptionsFound }: Subscripti
       <CardContent className="space-y-4">
         <ScrollArea className="w-full">
             <div className="flex space-x-4 pb-4">
-                <Button onClick={() => handleScanPlaid()} variant="outline" className="h-20 w-32 flex-col gap-2 text-lg border-2">
+                <Button onClick={() => handleScanPlaid()} variant="outline" className="h-24 w-24 flex-shrink-0 flex-col gap-2 p-2 border-2">
                     <Banknote className="h-8 w-8"/> 
-                    <span className="text-sm font-semibold">Scan Bank</span>
+                    <span className="text-xs font-semibold">Scan Bank</span>
                 </Button>
                 {subscriptionProviders.map(provider => (
                     <Button 
                         key={provider.name}
                         onClick={() => openTextScanModal(provider.name)} 
                         variant="outline" 
-                        className="h-20 w-20 flex-col gap-2 p-2 border-2"
+                        className="h-24 w-24 flex-shrink-0 flex-col justify-start gap-2 p-2 border-2"
                     >
                         <Image src={provider.logo} alt={provider.name} width={48} height={48} className="rounded-md" />
-                        <span className="text-xs font-semibold whitespace-nowrap truncate">{provider.name}</span>
+                        <span className="text-xs font-semibold whitespace-nowrap text-center">{provider.name}</span>
                     </Button>
                 ))}
             </div>
