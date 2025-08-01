@@ -1,4 +1,5 @@
 
+
 "use client"
 
 import { useState } from 'react';
@@ -327,10 +328,10 @@ export default function SubscriptionScanner({ onSubscriptionsFound }: Subscripti
     <>
     <Card className="bg-card/50">
       <CardHeader>
-        <DialogTitle className="font-headline text-2xl flex items-center gap-3">
+        <CardTitle className="font-headline text-2xl flex items-center gap-3">
             <ScanLine className="h-6 w-6 text-primary" />
             Detect Subscriptions
-        </DialogTitle>
+        </CardTitle>
         <CardDescription>Select a service to scan for, or connect your financial accounts for a full scan.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -338,10 +339,10 @@ export default function SubscriptionScanner({ onSubscriptionsFound }: Subscripti
             <div className="flex space-x-4 pb-4">
                 <div
                     onClick={() => handleScanPlaid()}
-                    className="flex flex-col items-center justify-center p-2 rounded-lg cursor-pointer hover:bg-muted transition-colors flex-shrink-0 w-28 h-28 border"
+                    className="flex flex-col items-center justify-center p-2 rounded-lg cursor-pointer hover:bg-muted transition-colors flex-shrink-0 w-28 h-28 border text-center space-y-2"
                 >
                     <CreditCard className="h-8 w-8 mb-2"/>
-                    <span className="text-xs font-semibold text-center whitespace-normal">Scan Bank</span>
+                    <span className="text-xs font-semibold whitespace-normal leading-tight">Scan Bank</span>
                 </div>
                 {subscriptionProviders.map(provider => (
                      <div key={provider.name} onClick={() => openTextScanModal(provider.name)} className="flex flex-col items-center justify-center p-2 rounded-lg cursor-pointer hover:bg-muted transition-colors flex-shrink-0 w-28 text-center space-y-2">
@@ -357,6 +358,23 @@ export default function SubscriptionScanner({ onSubscriptionsFound }: Subscripti
 
     <Dialog open={isModalOpen} onOpenChange={setModalOpen}>
         <DialogContent>
+          <DialogHeader>
+              <DialogTitle className="font-headline">
+                {isLoading
+                  ? 'Scanning...'
+                  : foundSubs.length > 0
+                  ? 'Subscriptions Found'
+                  : `Scan for ${scanContext === 'all' ? 'All Subscriptions' : scanContext}`}
+              </DialogTitle>
+              <DialogDescription>
+                {isLoading
+                  ? 'Please wait while we scan for subscriptions.'
+                  : foundSubs.length > 0
+                  ? "Review the subscriptions we found. Uncheck any you don't want to add."
+                  : 'Paste content from an email or bank statement below. Our AI will find the details.'}
+              </DialogDescription>
+            </DialogHeader>
+
             {isLoading ? (
               <div className="flex flex-col items-center justify-center p-12 space-y-4">
                 <Loader2 className="h-8 w-8 animate-spin text-primary" />
@@ -364,12 +382,6 @@ export default function SubscriptionScanner({ onSubscriptionsFound }: Subscripti
               </div>
             ) : foundSubs.length > 0 ? (
               <div className="space-y-4">
-                <DialogHeader>
-                  <DialogTitle className="font-headline flex items-center gap-2"><Sparkles className="h-5 w-5 text-accent"/> Subscriptions Found</DialogTitle>
-                  <DialogDescription>
-                      Review the subscriptions we found. Uncheck any you don't want to add.
-                  </DialogDescription>
-                </DialogHeader>
                 <div className="space-y-3 max-h-60 overflow-y-auto p-1">
                   {foundSubs.map((sub, index) => (
                     <div key={index} className="flex items-center space-x-4 p-3 rounded-md border bg-muted/50">
@@ -388,21 +400,8 @@ export default function SubscriptionScanner({ onSubscriptionsFound }: Subscripti
                   </Button>
                 </DialogFooter>
               </div>
-            ) : scanContext === 'plaid' ? (
-              <div className="flex flex-col items-center justify-center p-12 space-y-4">
-                <Loader2 className="h-8 w-8 animate-spin text-primary" />
-                <p className="text-muted-foreground">Connecting to Plaid...</p>
-              </div>
             ) : (
                <div className="space-y-4">
-                  <DialogHeader>
-                      <DialogTitle className="font-headline">
-                          Scan for {scanContext === 'all' ? 'All Subscriptions' : `${scanContext}`}
-                      </DialogTitle>
-                      <DialogDescription>
-                          Paste content from an email or bank statement below. Our AI will find the details.
-                      </DialogDescription>
-                  </DialogHeader>
                   <Textarea
                       placeholder="Paste your content here..."
                       value={textContent}
@@ -422,3 +421,4 @@ export default function SubscriptionScanner({ onSubscriptionsFound }: Subscripti
     </>
   );
 }
+
