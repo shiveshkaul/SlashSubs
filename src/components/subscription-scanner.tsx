@@ -128,7 +128,7 @@ const subscriptionProviders = [
     { name: 'Mullvad VPN', logo: 'https://logo.clearbit.com/mullvad.net?size=128' },
     { name: 'OVPN', logo: 'https://logo.clearbit.com/ovpn.com?size=128' },
     { name: 'Perfect Privacy', logo: 'https://logo.clearbit.com/perfect-privacy.com?size=128' },
-    { name: 'VPN Unlimited', logo: 'https://logo.clearbit.com/vpnunlimitedapp.com?size=128' },
+    { name: 'VPN Unlimited', logo: 'https://logo.clearbit.com/vpnunlimited.com?size=128' },
     { name: 'Zenefits', logo: 'https://logo.clearbit.com/zenefits.com?size=128' },
     { name: 'Foundersuite', logo: 'https://logo.clearbit.com/foundersuite.com?size=128' },
     { name: 'Hunt A Killer', logo: 'https://logo.clearbit.com/huntakiller.com?size=128' },
@@ -272,14 +272,45 @@ export default function SubscriptionScanner({ onSubscriptionsFound }: Subscripti
     setModalOpen(true);
   }
 
-  const handleConfirmAdd = () => {
+  const handleConfirmAdd = async () => {
     const subsToAdd = foundSubs.filter((_, index) => checkedSubs[index]);
     if (subsToAdd.length > 0) {
-      onSubscriptionsFound(subsToAdd);
-      toast({
-          title: "Subscriptions Added!",
-          description: `We added ${subsToAdd.length} new subscription(s) to your dashboard.`
-      });
+      
+      const token = await user?.getIdToken();
+      if(!token) return;
+
+      try {
+        const response = await fetch('/api/subs/batch', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`,
+          },
+          body: JSON.stringify(subsToAdd),
+        });
+
+        if(!response.ok) {
+          const errorData = await response.json();
+          throw new Error(errorData.error || 'Failed to add subscriptions');
+        }
+        
+        onSubscriptionsFound(subsToAdd);
+        toast({
+            title: "Subscriptions Added!",
+            description: `We added ${subsToAdd.length} new subscription(s) to your dashboard.`
+        });
+
+      } catch (error) {
+        console.error("Error adding subscriptions in batch", error);
+        const errorMessage = error instanceof Error ? error.message : "An unknown error occurred.";
+        toast({
+          variant: "destructive",
+          title: "Error",
+          description: `Failed to add subscriptions. ${errorMessage}`,
+        })
+      }
+
+
     }
     setModalOpen(false);
     setFoundSubs([]);
@@ -365,13 +396,9 @@ export default function SubscriptionScanner({ onSubscriptionsFound }: Subscripti
                     <span className="text-xs font-semibold text-center whitespace-normal">Scan Bank</span>
                 </div>
                 {subscriptionProviders.map(provider => (
-                    <div
-                        key={provider.name}
-                        onClick={() => openTextScanModal(provider.name)}
-                        className="flex flex-col items-center justify-center p-2 rounded-lg cursor-pointer hover:bg-muted transition-colors flex-shrink-0 w-28 h-28 border-2"
-                    >
-                        <Image src={provider.logo} alt={provider.name} width={48} height={48} className="rounded-md mb-2" />
-                        <span className="text-xs font-semibold text-center whitespace-normal">{provider.name}</span>
+                     <div key={provider.name} onClick={() => openTextScanModal(provider.name)} className="flex flex-col items-center justify-center p-2 rounded-lg cursor-pointer hover:bg-muted transition-colors flex-shrink-0 w-28 text-center space-y-2">
+                        <Image src={provider.logo} alt={provider.name} width={48} height={48} className="rounded-md" />
+                        <span className="text-xs font-semibold whitespace-normal leading-tight">{provider.name}</span>
                     </div>
                 ))}
             </div>
