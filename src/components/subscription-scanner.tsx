@@ -73,7 +73,7 @@ const subscriptionProviders = [
     { name: 'PlayStation Plus', logo: 'https://logo.clearbit.com/playstation.com?size=128' },
     { name: 'Nintendo Switch Online', logo: 'https://logo.clearbit.com/nintendo.com?size=128' },
     { name: 'Twitch Turbo', logo: 'https://logo.clearbit.com/twitch.tv?size=128' },
-    { name: 'Steam Subscription Services', logo: 'https://logo.clearbit.com/steam.com?size=128' },
+    { name: 'Steam Subscription Services', logo: 'https://logo.clearbit.com/steampowered.com?size=128' },
     { name: 'Epic Games Store Pass', logo: 'https://logo.clearbit.com/epicgames.com?size=128' },
     { name: 'Humble Choice', logo: 'https://logo.clearbit.com/humblebundle.com?size=128' },
     { name: 'Amazon Prime', logo: 'https://logo.clearbit.com/amazon.com?size=128' },
@@ -357,18 +357,18 @@ export default function SubscriptionScanner({ onSubscriptionsFound }: Subscripti
       <CardContent className="space-y-4">
         <ScrollArea className="w-full">
             <div className="flex space-x-4 pb-4">
-                <div 
+                <div
                     onClick={() => handleScanPlaid()}
-                    className="flex flex-col items-center justify-center h-28 w-28 p-2 border-2 rounded-lg cursor-pointer hover:bg-muted transition-colors flex-shrink-0"
+                    className="flex flex-col items-center justify-center p-2 rounded-lg cursor-pointer hover:bg-muted transition-colors flex-shrink-0 w-28 h-28 border-2"
                 >
-                    <Banknote className="h-8 w-8 mb-2"/> 
+                    <Banknote className="h-8 w-8 mb-2"/>
                     <span className="text-xs font-semibold text-center whitespace-normal">Scan Bank</span>
                 </div>
                 {subscriptionProviders.map(provider => (
                     <div
                         key={provider.name}
                         onClick={() => openTextScanModal(provider.name)}
-                        className="flex flex-col items-center justify-center h-28 w-28 p-2 border-2 rounded-lg cursor-pointer hover:bg-muted transition-colors flex-shrink-0"
+                        className="flex flex-col items-center justify-center p-2 rounded-lg cursor-pointer hover:bg-muted transition-colors flex-shrink-0 w-28 h-28 border-2"
                     >
                         <Image src={provider.logo} alt={provider.name} width={48} height={48} className="rounded-md mb-2" />
                         <span className="text-xs font-semibold text-center whitespace-normal">{provider.name}</span>
@@ -382,14 +382,14 @@ export default function SubscriptionScanner({ onSubscriptionsFound }: Subscripti
 
     <Dialog open={isModalOpen} onOpenChange={setModalOpen}>
         <DialogContent>
-            {isLoading 
+            {isLoading
                 ? <div className="flex flex-col items-center justify-center p-12 space-y-4">
                     <Loader2 className="h-8 w-8 animate-spin text-primary" />
                     <p className="text-muted-foreground">Scanning for subscriptions...</p>
                   </div>
-                : foundSubs.length > 0 
-                    ? renderFoundSubscriptions() 
-                    : scanContext === 'plaid' 
+                : foundSubs.length > 0
+                    ? renderFoundSubscriptions()
+                    : scanContext === 'plaid'
                         ? ( /* This can be a dedicated Plaid loading/info view */
                             <div className="flex flex-col items-center justify-center p-12 space-y-4">
                                 <Loader2 className="h-8 w-8 animate-spin text-primary" />
@@ -403,5 +403,3 @@ export default function SubscriptionScanner({ onSubscriptionsFound }: Subscripti
     </>
   );
 }
-
-    
