@@ -24,11 +24,10 @@ To get your project into a GitHub repository, follow these steps in your termina
     ```
 
 4.  **Connect your local repository to your remote GitHub repository.**
-    *First, create a new, empty repository on GitHub.com. After creating it, copy its URL.*
+    *First, create a new, empty repository on GitHub.com. After creating it, use its URL below.*
     ```bash
-    git remote add origin https://github.com/YOUR_USERNAME/YOUR_REPOSITORY.git
+    git remote add origin https://github.com/shiveshkaul/SlashSubs.git
     ```
-    *(Replace `https://github.com/YOUR_USERNAME/YOUR_REPOSITORY.git` with your actual repository URL.)*
 
 5.  **Push your code to the `main` branch on GitHub:**
     ```bash
