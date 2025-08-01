@@ -27,9 +27,9 @@ export default function Home() {
   const [isLoading, setIsLoading] = useState(true);
   const { toast } = useToast();
 
-  const getAuthToken = useCallback(async () => {
+  const getAuthToken = useCallback(async (forceRefresh = false) => {
     if (!user) return null;
-    return await user.getIdToken();
+    return await user.getIdToken(forceRefresh);
   }, [user]);
 
   const fetchSubscriptions = useCallback(async () => {
@@ -37,6 +37,7 @@ export default function Home() {
     const token = await getAuthToken();
     if (!token) {
         setIsLoading(false);
+        // Don't toast here, as auth state change will handle redirects
         return;
     };
     
@@ -44,7 +45,10 @@ export default function Home() {
         const response = await fetch('/api/subs', {
             headers: { 'Authorization': `Bearer ${token}` }
         });
-        if (!response.ok) throw new Error('Failed to fetch subscriptions');
+        if (!response.ok) {
+          const errorData = await response.json();
+          throw new Error(errorData.error || 'Failed to fetch subscriptions');
+        }
         const data = await response.json();
         setSubscriptions(data.map((sub: any) => ({
             ...sub,
@@ -56,7 +60,7 @@ export default function Home() {
       toast({
         variant: "destructive",
         title: "Error",
-        description: "Failed to fetch subscriptions.",
+        description: error instanceof Error ? error.message : "Failed to fetch subscriptions.",
       });
     } finally {
         setIsLoading(false);
@@ -64,10 +68,13 @@ export default function Home() {
   }, [getAuthToken, toast]);
 
   useEffect(() => {
-    if (!authLoading && !user) {
-      router.push('/login');
+    if (authLoading) {
+      // Still waiting for auth state
+      return;
     }
-    if (user) {
+    if (!user) {
+      router.push('/login');
+    } else {
       fetchSubscriptions();
     }
   }, [user, authLoading, router, fetchSubscriptions]);
