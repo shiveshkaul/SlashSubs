@@ -6,13 +6,41 @@ import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
 import { ScanLine, Loader2, Sparkles, AlertCircle, Check, Banknote } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import type { SubscriptionCategory } from '@/lib/types';
 import { useAuthState } from 'react-firebase-hooks/auth';
 import { auth } from '@/lib/firebase';
 import { Checkbox } from './ui/checkbox';
 import { Label } from './ui/label';
+import { ScrollArea, ScrollBar } from './ui/scroll-area';
+import Image from 'next/image';
+
+const subscriptionProviders = [
+    { name: 'Netflix', logo: 'https://logo.clearbit.com/netflix.com?size=128' },
+    { name: 'YouTube Premium', logo: 'https://logo.clearbit.com/youtube.com?size=128' },
+    { name: 'Disney+', logo: 'https://logo.clearbit.com/disneyplus.com?size=128' },
+    { name: 'Hulu', logo: 'https://logo.clearbit.com/hulu.com?size=128' },
+    { name: 'Amazon Prime Video', logo: 'https://logo.clearbit.com/amazon.com?size=128' },
+    { name: 'Spotify', logo: 'https://logo.clearbit.com/spotify.com?size=128' },
+    { name: 'Microsoft 365', logo: 'https://logo.clearbit.com/microsoft.com?size=128' },
+    { name: 'Adobe Creative Cloud', logo: 'https://logo.clearbit.com/adobe.com?size=128' },
+    { name: 'Canva Pro', logo: 'https://logo.clearbit.com/canva.com?size=128' },
+    { name: 'NordVPN', logo: 'https://logo.clearbit.com/nordvpn.com?size=128' },
+    { name: 'Dropbox', logo: 'https://logo.clearbit.com/dropbox.com?size=128' },
+    { name: 'Slack', logo: 'https://logo.clearbit.com/slack.com?size=128' },
+    { name: 'Zoom Pro', logo: 'https://logo.clearbit.com/zoom.us?size=128' },
+    { name: 'Xbox Game Pass', logo: 'https://logo.clearbit.com/xbox.com?size=128' },
+    { name: 'PlayStation Plus', logo: 'https://logo.clearbit.com/playstation.com?size=128' },
+    { name: 'Amazon Prime', logo: 'https://logo.clearbit.com/amazon.com?size=128' },
+    { name: 'DoorDash DashPass', logo: 'https://logo.clearbit.com/doordash.com?size=128' },
+    { name: 'Uber One', logo: 'https://logo.clearbit.com/uber.com?size=128' },
+    { name: 'Peloton', logo: 'https://logo.clearbit.com/peloton.com?size=128' },
+    { name: 'The New York Times', logo: 'https://logo.clearbit.com/nytimes.com?size=128' },
+    { name: 'Audible', logo: 'https://logo.clearbit.com/audible.com?size=128' },
+    { name: 'ChatGPT Plus', logo: 'https://logo.clearbit.com/openai.com?size=128' },
+    { name: 'LinkedIn Premium', logo: 'https://logo.clearbit.com/linkedin.com?size=128' },
+];
+
 
 interface FoundSubscription {
     name: string;
@@ -56,7 +84,9 @@ export default function SubscriptionScanner({ onSubscriptionsFound }: Subscripti
     setIsLoading(true);
     setFoundSubs([]);
     setCheckedSubs({});
-    setModalOpen(true);
+    // Ensure modal is open for scanning process
+    if (!isModalOpen) setModalOpen(true);
+
      try {
       const token = await user?.getIdToken();
       if (!token) throw new Error("Authentication required");
@@ -190,17 +220,29 @@ export default function SubscriptionScanner({ onSubscriptionsFound }: Subscripti
             <ScanLine className="h-6 w-6 text-primary" />
             Detect Subscriptions
         </CardTitle>
-        <CardDescription>Use AI to automatically detect subscriptions from your emails or linked bank accounts.</CardDescription>
+        <CardDescription>Select a service to scan for, or connect your financial accounts for a full scan.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <Button onClick={() => handleScanPlaid()} variant="outline" className="h-12 text-lg border-2">
-                <Banknote className="mr-2 h-5 w-5"/> Scan Bank Transactions
-            </Button>
-            <Button onClick={() => openTextScanModal('all')} variant="outline" className="h-12 text-lg border-2">
-                <Sparkles className="mr-2 h-5 w-5"/> Scan Pasted Text
-            </Button>
-        </div>
+        <ScrollArea className="w-full">
+            <div className="flex space-x-4 pb-4">
+                <Button onClick={() => handleScanPlaid()} variant="outline" className="h-20 w-32 flex-col gap-2 text-lg border-2">
+                    <Banknote className="h-8 w-8"/> 
+                    <span className="text-sm font-semibold">Scan Bank</span>
+                </Button>
+                {subscriptionProviders.map(provider => (
+                    <Button 
+                        key={provider.name}
+                        onClick={() => openTextScanModal(provider.name)} 
+                        variant="outline" 
+                        className="h-20 w-20 flex-col gap-2 p-2 border-2"
+                    >
+                        <Image src={provider.logo} alt={provider.name} width={48} height={48} className="rounded-md" />
+                        <span className="text-xs font-semibold whitespace-nowrap truncate">{provider.name}</span>
+                    </Button>
+                ))}
+            </div>
+            <ScrollBar orientation="horizontal" />
+        </ScrollArea>
       </CardContent>
     </Card>
 
@@ -213,7 +255,14 @@ export default function SubscriptionScanner({ onSubscriptionsFound }: Subscripti
                   </div>
                 : foundSubs.length > 0 
                     ? renderFoundSubscriptions() 
-                    : renderScanPrompt()
+                    : scanContext === 'plaid' 
+                        ? ( /* This can be a dedicated Plaid loading/info view */
+                            <div className="flex flex-col items-center justify-center p-12 space-y-4">
+                                <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                                <p className="text-muted-foreground">Connecting to Plaid...</p>
+                            </div>
+                        )
+                        : renderScanPrompt()
             }
         </DialogContent>
     </Dialog>
