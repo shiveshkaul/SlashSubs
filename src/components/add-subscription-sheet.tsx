@@ -4,6 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm } from "react-hook-form"
 import * as z from "zod"
 import { format } from "date-fns"
+import React from "react"
 
 import { Button } from "@/components/ui/button"
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form"
@@ -38,7 +39,7 @@ export default function AddSubscriptionSheet({ open, onOpenChange, onSave, subsc
     defaultValues: {
       name: subscription?.name ?? "",
       cost: subscription?.cost ?? 0,
-      renewalDate: subscription?.renewalDate,
+      renewalDate: subscription?.renewalDate ?? new Date(),
     },
   })
 
@@ -56,7 +57,7 @@ export default function AddSubscriptionSheet({ open, onOpenChange, onSave, subsc
       form.reset({
         name: subscription?.name ?? "",
         cost: subscription?.cost ?? 0,
-        renewalDate: subscription?.renewalDate,
+        renewalDate: subscription?.renewalDate ?? new Date(),
       });
     }
   }, [subscription, open, form]);
