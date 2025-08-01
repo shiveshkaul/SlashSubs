@@ -1,10 +1,11 @@
+
 "use client"
 
 import { useState } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
-import { ScanLine, Loader2, Sparkles, AlertCircle, Check, Banknote } from 'lucide-react';
+import { ScanLine, Loader2, Sparkles, AlertCircle, Check, CreditCard } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import type { SubscriptionCategory } from '@/lib/types';
@@ -322,59 +323,6 @@ export default function SubscriptionScanner({ onSubscriptionsFound }: Subscripti
     setCheckedSubs(prev => ({ ...prev, [index]: !prev[index] }));
   }
 
-  const renderFoundSubscriptions = () => (
-    <div className="space-y-4">
-      <DialogHeader>
-        <DialogTitle className="font-headline flex items-center gap-2"><Sparkles className="h-5 w-5 text-accent"/> Subscriptions Found</DialogTitle>
-        <DialogDescription>
-            Review the subscriptions we found. Uncheck any you don't want to add.
-        </DialogDescription>
-      </DialogHeader>
-      <div className="space-y-3 max-h-60 overflow-y-auto p-1">
-        {foundSubs.map((sub, index) => (
-          <div key={index} className="flex items-center space-x-4 p-3 rounded-md border bg-muted/50">
-            <Checkbox id={`sub-${index}`} checked={checkedSubs[index] ?? false} onCheckedChange={() => handleCheckboxChange(index)} />
-            <Label htmlFor={`sub-${index}`} className="flex-1 cursor-pointer">
-              <p className="font-semibold">{sub.name}</p>
-              <p className="text-sm text-muted-foreground">${sub.cost.toFixed(2)} / month &middot; Renews on {sub.renewalDate}</p>
-            </Label>
-          </div>
-        ))}
-      </div>
-      <DialogFooter>
-        <Button variant="outline" onClick={() => setModalOpen(false)}>Cancel</Button>
-        <Button onClick={handleConfirmAdd} className="bg-primary text-primary-foreground" disabled={Object.values(checkedSubs).filter(Boolean).length === 0}>
-           <Check className="mr-2 h-4 w-4" /> Add Selected ({Object.values(checkedSubs).filter(Boolean).length})
-        </Button>
-      </DialogFooter>
-    </div>
-  )
-
-  const renderScanPrompt = () => (
-     <div className="space-y-4">
-        <DialogHeader>
-            <DialogTitle className="font-headline">
-                Scan for {scanContext === 'all' ? 'All Subscriptions' : `${scanContext}`}
-            </DialogTitle>
-            <DialogDescription>
-                Paste content from an email or bank statement below. Our AI will find the details.
-            </DialogDescription>
-        </DialogHeader>
-        <Textarea
-            placeholder="Paste your content here..."
-            value={textContent}
-            onChange={(e) => setTextContent(e.target.value)}
-            rows={8}
-            />
-        <DialogFooter>
-            <Button variant="outline" onClick={() => setModalOpen(false)}>Cancel</Button>
-            <Button onClick={handleScanText} disabled={isLoading || !textContent.trim()}>
-                {isLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin"/> Scanning...</> : <><ScanLine className="mr-2 h-4 w-4" /> Scan Content</>}
-            </Button>
-        </DialogFooter>
-    </div>
-  )
-
   return (
     <>
     <Card className="bg-card/50">
@@ -390,9 +338,9 @@ export default function SubscriptionScanner({ onSubscriptionsFound }: Subscripti
             <div className="flex space-x-4 pb-4">
                 <div
                     onClick={() => handleScanPlaid()}
-                    className="flex flex-col items-center justify-center p-2 rounded-lg cursor-pointer hover:bg-muted transition-colors flex-shrink-0 w-28 h-28 border-2"
+                    className="flex flex-col items-center justify-center p-2 rounded-lg cursor-pointer hover:bg-muted transition-colors flex-shrink-0 w-28 h-28 border"
                 >
-                    <Banknote className="h-8 w-8 mb-2"/>
+                    <CreditCard className="h-8 w-8 mb-2"/>
                     <span className="text-xs font-semibold text-center whitespace-normal">Scan Bank</span>
                 </div>
                 {subscriptionProviders.map(provider => (
@@ -409,22 +357,66 @@ export default function SubscriptionScanner({ onSubscriptionsFound }: Subscripti
 
     <Dialog open={isModalOpen} onOpenChange={setModalOpen}>
         <DialogContent>
-            {isLoading
-                ? <div className="flex flex-col items-center justify-center p-12 space-y-4">
-                    <Loader2 className="h-8 w-8 animate-spin text-primary" />
-                    <p className="text-muted-foreground">Scanning for subscriptions...</p>
-                  </div>
-                : foundSubs.length > 0
-                    ? renderFoundSubscriptions()
-                    : scanContext === 'plaid'
-                        ? ( /* This can be a dedicated Plaid loading/info view */
-                            <div className="flex flex-col items-center justify-center p-12 space-y-4">
-                                <Loader2 className="h-8 w-8 animate-spin text-primary" />
-                                <p className="text-muted-foreground">Connecting to Plaid...</p>
-                            </div>
-                        )
-                        : renderScanPrompt()
-            }
+            {isLoading ? (
+              <div className="flex flex-col items-center justify-center p-12 space-y-4">
+                <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                <p className="text-muted-foreground">Scanning for subscriptions...</p>
+              </div>
+            ) : foundSubs.length > 0 ? (
+              <div className="space-y-4">
+                <DialogHeader>
+                  <DialogTitle className="font-headline flex items-center gap-2"><Sparkles className="h-5 w-5 text-accent"/> Subscriptions Found</DialogTitle>
+                  <DialogDescription>
+                      Review the subscriptions we found. Uncheck any you don't want to add.
+                  </DialogDescription>
+                </DialogHeader>
+                <div className="space-y-3 max-h-60 overflow-y-auto p-1">
+                  {foundSubs.map((sub, index) => (
+                    <div key={index} className="flex items-center space-x-4 p-3 rounded-md border bg-muted/50">
+                      <Checkbox id={`sub-${index}`} checked={checkedSubs[index] ?? false} onCheckedChange={() => handleCheckboxChange(index)} />
+                      <Label htmlFor={`sub-${index}`} className="flex-1 cursor-pointer">
+                        <p className="font-semibold">{sub.name}</p>
+                        <p className="text-sm text-muted-foreground">${sub.cost.toFixed(2)} / month &middot; Renews on {sub.renewalDate}</p>
+                      </Label>
+                    </div>
+                  ))}
+                </div>
+                <DialogFooter>
+                  <Button variant="outline" onClick={() => setModalOpen(false)}>Cancel</Button>
+                  <Button onClick={handleConfirmAdd} className="bg-primary text-primary-foreground" disabled={Object.values(checkedSubs).filter(Boolean).length === 0}>
+                     <Check className="mr-2 h-4 w-4" /> Add Selected ({Object.values(checkedSubs).filter(Boolean).length})
+                  </Button>
+                </DialogFooter>
+              </div>
+            ) : scanContext === 'plaid' ? (
+              <div className="flex flex-col items-center justify-center p-12 space-y-4">
+                <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                <p className="text-muted-foreground">Connecting to Plaid...</p>
+              </div>
+            ) : (
+               <div className="space-y-4">
+                  <DialogHeader>
+                      <DialogTitle className="font-headline">
+                          Scan for {scanContext === 'all' ? 'All Subscriptions' : `${scanContext}`}
+                      </DialogTitle>
+                      <DialogDescription>
+                          Paste content from an email or bank statement below. Our AI will find the details.
+                      </DialogDescription>
+                  </DialogHeader>
+                  <Textarea
+                      placeholder="Paste your content here..."
+                      value={textContent}
+                      onChange={(e) => setTextContent(e.target.value)}
+                      rows={8}
+                      />
+                  <DialogFooter>
+                      <Button variant="outline" onClick={() => setModalOpen(false)}>Cancel</Button>
+                      <Button onClick={handleScanText} disabled={isLoading || !textContent.trim()}>
+                          {isLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin"/> Scanning...</> : <><ScanLine className="mr-2 h-4 w-4" /> Scan Content</>}
+                      </Button>
+                  </DialogFooter>
+              </div>
+            )}
         </DialogContent>
     </Dialog>
     </>
