@@ -44,12 +44,12 @@ export default function Home() {
         const response = await fetch('/api/subs', {
             headers: { 'Authorization': `Bearer ${token}` }
         });
-        if (!response.ok) throw new Error('Failed to fetch');
+        if (!response.ok) throw new Error('Failed to fetch subscriptions');
         const data = await response.json();
         setSubscriptions(data.map((sub: any) => ({
             ...sub,
-            renewalDate: new Date(sub.renewalDate),
-            dateAdded: new Date(sub.dateAdded),
+            renewalDate: sub.renewalDate ? new Date(sub.renewalDate) : new Date(),
+            dateAdded: sub.dateAdded ? new Date(sub.dateAdded) : new Date(),
         })));
     } catch (error) {
       console.error("Error fetching subscriptions: ", error);
@@ -73,7 +73,7 @@ export default function Home() {
   }, [user, authLoading, router, fetchSubscriptions]);
 
 
-  const handleAddSubscription = async (subscription: Omit<Subscription, 'id' | 'dateAdded' | 'usage' | 'userId'>) => {
+  const handleAddSubscription = async (subscription: Omit<Subscription, 'id' | 'dateAdded' | 'usage' | 'userId' | 'status' | 'detectedVia'>) => {
     const token = await getAuthToken();
     if (!token) return;
     
@@ -86,22 +86,20 @@ export default function Home() {
         },
         body: JSON.stringify(subscription)
       });
-      if (!response.ok) throw new Error('Failed to add subscription');
-      const newSub = await response.json();
-      setSubscriptions(prev => [...prev, {
-        ...newSub,
-        renewalDate: new Date(newSub.renewalDate),
-        dateAdded: new Date(newSub.dateAdded),
-      }]);
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.error || 'Failed to add subscription');
+      }
+      
       toast({ title: "Success", description: "Subscription added." });
       setAddSheetOpen(false);
-      fetchSubscriptions(); // Refetch to be sure
+      fetchSubscriptions(); // Refetch to get the latest list with the new sub
     } catch (error) {
       console.error("Error adding document: ", error);
       toast({
         variant: "destructive",
         title: "Error",
-        description: "Could not add subscription.",
+        description: error instanceof Error ? error.message : "Could not add subscription.",
       });
     }
   };
@@ -213,7 +211,7 @@ export default function Home() {
       <AppHeader user={user} />
       <main className="flex-1 p-4 md:p-8">
         <div className="max-w-7xl mx-auto">
-          <div className="flex justify-between items-center mb-6">
+          <div className="flex flex-wrap justify-between items-center gap-4 mb-6">
             <div>
               <h1 className="text-3xl font-headline font-bold">Subscription Dashboard</h1>
               <p className="text-muted-foreground">Total Monthly Cost: ${totalMonthlyCost.toFixed(2)}</p>
@@ -254,7 +252,7 @@ export default function Home() {
           ) : viewMode === 'card' ? (
             <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 mb-8">
               {subscriptions.length > 0 ? (
-                subscriptions.map(sub => (
+                subscriptions.filter(s => s.status === 'active').map(sub => (
                   <SubscriptionCard 
                     key={sub.id} 
                     subscription={sub}
@@ -273,7 +271,7 @@ export default function Home() {
           ) : (
             <div className="mb-8">
               <SubscriptionSummary 
-                subscriptions={subscriptions}
+                subscriptions={subscriptions.filter(s => s.status === 'active')}
                 onEdit={openEditSheet}
                 onDelete={deleteSubscription}
               />

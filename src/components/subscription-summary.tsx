@@ -31,6 +31,7 @@ import {
 import { Button } from "@/components/ui/button"
 import type { Subscription } from "@/lib/types"
 import { Badge } from "@/components/ui/badge"
+import { Card } from "@/components/ui/card"
 
 
 interface SubscriptionSummaryProps {
@@ -90,8 +91,8 @@ export default function SubscriptionSummary({ subscriptions, onEdit, onDelete }:
             <TableRow key={sub.id}>
               <TableCell className="font-medium">{sub.name}</TableCell>
               <TableCell>${sub.cost.toFixed(2)}</TableCell>
-              <TableCell>{format(sub.renewalDate, "MMM d, yyyy")}</TableCell>
-              <TableCell>{format(sub.dateAdded, "MMM d, yyyy")}</TableCell>
+              <TableCell>{sub.renewalDate ? format(sub.renewalDate, "MMM d, yyyy") : 'N/A'}</TableCell>
+              <TableCell>{sub.dateAdded ? format(sub.dateAdded, "MMM d, yyyy"): 'N/A'}</TableCell>
               <TableCell><UsageIndicator usage={sub.usage} /></TableCell>
               <TableCell className="text-right">
               <DropdownMenu>
@@ -135,4 +136,3 @@ export default function SubscriptionSummary({ subscriptions, onEdit, onDelete }:
     </Card>
   )
 }
-import { Card } from "@/components/ui/card"

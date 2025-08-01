@@ -10,6 +10,7 @@
 
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
+import type { SubscriptionCategory } from '@/lib/types';
 
 const ScanSubscriptionsInputSchema = z.object({
   textContent: z.string().describe('The text content to scan for subscriptions, like an email or bank statement.'),
@@ -21,6 +22,7 @@ const SubscriptionSchema = z.object({
     name: z.string().describe("The name of the subscription service."),
     cost: z.number().describe("The cost of the subscription per billing cycle."),
     renewalDate: z.string().describe("The renewal date of the subscription in YYYY-MM-DD format."),
+    category: z.enum(['streaming', 'music', 'saas', 'other']).describe("The category of the subscription."),
 });
 
 const ScanSubscriptionsOutputSchema = z.object({
@@ -42,6 +44,7 @@ For each subscription you find, please extract the following details:
 - The name of the service.
 - The recurring cost.
 - The next renewal date.
+- The category ('streaming', 'music', 'saas', 'other').
 
 If a renewal date is not explicitly mentioned, calculate the next likely renewal date based on the information provided (e.g., if it says "billed monthly" and the document date is Jan 15, the next renewal is Feb 15). Assume today's date is ${new Date().toLocaleDateString('en-CA')}. Format all dates as YYYY-MM-DD.
 
