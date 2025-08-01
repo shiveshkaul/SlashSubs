@@ -6,16 +6,14 @@ import { useRouter } from 'next/navigation';
 import { auth, db } from '@/lib/firebase';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import AppHeader from '@/components/app-header';
-import { Loader2, Sparkles, Check } from 'lucide-react';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import { Loader2, Sparkles, Check, Link, Banknote, Mail } from 'lucide-react';
 import { Switch } from '@/components/ui/switch';
 import { Button } from '@/components/ui/button';
-import { Separator } from '@/components/ui/separator';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { useToast } from "@/hooks/use-toast";
 import type { UserPreferences } from '@/lib/types';
-
+import PlaidLink from '@/components/plaid-link';
+import { Separator } from '@/components/ui/separator';
 
 export default function SettingsPage() {
   const [user, loading, error] = useAuthState(auth);
@@ -24,42 +22,58 @@ export default function SettingsPage() {
   const [isSaving, setIsSaving] = useState(false);
   const { toast } = useToast();
 
+  const fetchSettings = async () => {
+    if (user) {
+      const userDocRef = doc(db, 'users', user.uid);
+      const userDoc = await getDoc(userDocRef);
+      if (userDoc.exists()) {
+        setPrefs(userDoc.data()?.prefs || {});
+      }
+    }
+  };
+
   useEffect(() => {
     if (!loading && !user) {
       router.push('/login');
     }
+    if(user) {
+        fetchSettings();
+    }
   }, [user, loading, router]);
 
-  useEffect(() => {
-    const fetchSettings = async () => {
-      if (user) {
-        const userDocRef = doc(db, 'users', user.uid);
-        const userDoc = await getDoc(userDocRef);
-        if (userDoc.exists()) {
-          setPrefs(userDoc.data()?.prefs || {});
-        }
-      }
-    };
-    fetchSettings();
-  }, [user]);
 
-  const handleNotificationsChange = (checked: boolean) => {
-    setPrefs(prev => ({ ...prev, notificationsEnabled: checked }));
+  const handlePrefChange = async (key: keyof UserPreferences, value: boolean) => {
+    if (!user) return;
+    const newPrefs = { ...prefs, [key]: value };
+    setPrefs(newPrefs);
+    
+    // Immediately save the change
+    try {
+        const userDocRef = doc(db, 'users', user.uid);
+        await setDoc(userDocRef, { prefs: newPrefs }, { merge: true });
+    } catch (error) {
+        console.error("Error saving preference: ", error);
+        toast({
+            variant: "destructive",
+            title: "Error",
+            description: "Could not save your preference.",
+        });
+        // Revert UI on error
+        setPrefs(prefs);
+    }
   };
+
 
   const handleSave = async () => {
       if (!user) return;
       setIsSaving(true);
       try {
         const userDocRef = doc(db, 'users', user.uid);
-        await setDoc(userDocRef, {
-            prefs
-        }, { merge: true });
+        await setDoc(userDocRef, { prefs }, { merge: true });
 
         toast({
             title: "Settings Saved",
             description: "Your new settings have been saved successfully.",
-            variant: "default",
         });
 
       } catch (error) {
@@ -89,7 +103,7 @@ export default function SettingsPage() {
         <div className="max-w-2xl mx-auto space-y-8">
           <div>
             <h1 className="text-3xl font-headline font-bold">Settings</h1>
-            <p className="text-muted-foreground">Manage your notification preferences.</p>
+            <p className="text-muted-foreground">Manage your notification and integration preferences.</p>
           </div>
           
           <Card>
@@ -100,7 +114,7 @@ export default function SettingsPage() {
             <CardContent>
                 <div className="flex items-center justify-between rounded-lg border p-4">
                     <div className="space-y-0.5">
-                    <Label htmlFor="notifications" className="text-base">Email Notifications</Label>
+                    <label htmlFor="notifications" className="text-base font-medium">Email Notifications</label>
                     <p className="text-sm text-muted-foreground">
                         Receive reminders about upcoming renewals.
                     </p>
@@ -108,15 +122,43 @@ export default function SettingsPage() {
                     <Switch
                     id="notifications"
                     checked={prefs.notificationsEnabled ?? false}
-                    onCheckedChange={handleNotificationsChange}
+                    onCheckedChange={(checked) => handlePrefChange('notificationsEnabled', checked)}
                     />
                 </div>
             </CardContent>
-            <CardFooter className="border-t px-6 py-4">
-                <Button onClick={handleSave} disabled={isSaving}>
-                    {isSaving ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...</> : "Save Changes"}
-                </Button>
-            </CardFooter>
+          </Card>
+          
+          <Card>
+             <CardHeader>
+                <CardTitle>Integrations</CardTitle>
+                <CardDescription>Connect your accounts to automatically detect subscriptions. Your credentials are never stored by SlashSubs.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+                 <div className="flex items-center justify-between rounded-lg border p-4">
+                    <div className="flex items-center gap-4">
+                        <Banknote className="h-6 w-6 text-primary" />
+                        <div className="space-y-0.5">
+                            <label className="text-base font-medium">Financial Accounts</label>
+                            <p className="text-sm text-muted-foreground">
+                                Scan bank transactions with Plaid.
+                            </p>
+                        </div>
+                    </div>
+                    <PlaidLink onPlaidSuccess={fetchSettings} />
+                </div>
+                 <div className="flex items-center justify-between rounded-lg border p-4 opacity-50 cursor-not-allowed">
+                    <div className="flex items-center gap-4">
+                        <Mail className="h-6 w-6" />
+                        <div className="space-y-0.5">
+                            <label className="text-base font-medium">Email Accounts</label>
+                            <p className="text-sm text-muted-foreground">
+                                Scan emails for receipts and renewals. (Coming soon)
+                            </p>
+                        </div>
+                    </div>
+                    <Button disabled variant="secondary">Connect Gmail</Button>
+                </div>
+            </CardContent>
           </Card>
 
           <Card className="bg-gradient-to-br from-card to-secondary/30 border-accent/50">
@@ -131,10 +173,10 @@ export default function SettingsPage() {
             </CardHeader>
             <CardContent className="space-y-4">
                 <ul className="space-y-2 text-sm text-muted-foreground">
-                    <li className="flex items-center"><Check className="h-4 w-4 mr-2 text-accent" /> Automatic subscription scanning</li>
-                    <li className="flex items-center"><Check className="h-4 w-4 mr-2 text-accent" /> Detailed spending analysis</li>
-                    <li className="flex items-center"><Check className="h-4 w-4 mr-2 text-accent" /> More notification options</li>
-                    <li className="flex items-center"><Check className="h-4 w-4 mr-2 text-accent" /> Priority support</li>
+                    <li className="flex items-center"><Check className="h-4 w-4 mr-2 text-accent" /> Automatic subscription scanning from bank accounts</li>
+                    <li className="flex items-center"><Check className="h-4 w-4 mr-2 text-accent" /> Automatic subscription scanning from emails</li>
+                    <li className="flex items-center"><Check className="h-4 w-4 mr-2 text-accent" /> Detailed spending analysis and forecasts</li>
+                    <li className="flex items-center"><Check className="h-4 w-4 mr-2 text-accent" /> AI-powered saving recommendations</li>
                 </ul>
             </CardContent>
              <CardFooter>
@@ -142,6 +184,11 @@ export default function SettingsPage() {
              </CardFooter>
           </Card>
 
+           <div className="flex justify-start">
+            <Button onClick={handleSave} disabled={isSaving}>
+                {isSaving ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...</> : "Save All Changes"}
+            </Button>
+           </div>
         </div>
       </main>
     </div>

@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
-import { ScanLine, Loader2, Sparkles, AlertCircle, Check } from 'lucide-react';
+import { ScanLine, Loader2, Sparkles, AlertCircle, Check, Banknote } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
@@ -36,7 +36,7 @@ export default function SubscriptionScanner({ onSubscriptionsFound }: Subscripti
 
   const { toast } = useToast();
 
-  const handleScan = async () => {
+  const handleScanText = async () => {
     if (!textContent.trim()) {
         toast({
           variant: "destructive",
@@ -45,39 +45,46 @@ export default function SubscriptionScanner({ onSubscriptionsFound }: Subscripti
         })
         return;
     }
+    await handleScan('/api/integrations/scan-text', { textContent, scanContext });
+  };
+  
+  const handleScanPlaid = async () => {
+    await handleScan('/api/integrations/scan-plaid', {});
+  };
 
+  const handleScan = async (endpoint: string, body: object) => {
     setIsLoading(true);
-    setFoundSubs([]); // Clear previous results before new scan
-    try {
+    setFoundSubs([]);
+    setCheckedSubs({});
+    setModalOpen(true);
+     try {
       const token = await user?.getIdToken();
       if (!token) throw new Error("Authentication required");
 
-      const response = await fetch('/api/integrations/scan-text', {
+      const response = await fetch(endpoint, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${token}`,
         },
-        body: JSON.stringify({ textContent, scanContext }),
+        body: JSON.stringify(body),
       });
 
       if (!response.ok) {
         const errorData = await response.json();
-        throw new Error(errorData.error || "Failed to scan text.");
+        throw new Error(errorData.error || `Failed to scan.`);
       }
       
       const result = await response.json();
 
       if (result.subscriptions && result.subscriptions.length > 0) {
         setFoundSubs(result.subscriptions);
-        // Pre-check all found subscriptions
         setCheckedSubs(result.subscriptions.reduce((acc:any, _:any, index:number) => ({...acc, [index]: true }), {}));
       } else {
         toast({
-            title: "No Subscriptions Found",
-            description: "We couldn't find any subscription details in the text you provided."
+            title: "No New Subscriptions Found",
+            description: "We didn't find any new subscriptions from the source."
         });
-        // Close modal if nothing is found
         setModalOpen(false);
       }
     } catch (error) {
@@ -88,12 +95,14 @@ export default function SubscriptionScanner({ onSubscriptionsFound }: Subscripti
         title: "Error",
         description: `Failed to scan for subscriptions. ${errorMessage}`,
       })
+      setModalOpen(false); // Close modal on error
     } finally {
       setIsLoading(false);
     }
-  };
+  }
 
-  const openScanModal = (context: string | null) => {
+
+  const openTextScanModal = (context: string | null) => {
     setScanContext(context);
     setFoundSubs([]);
     setTextContent('');
@@ -166,7 +175,7 @@ export default function SubscriptionScanner({ onSubscriptionsFound }: Subscripti
             />
         <DialogFooter>
             <Button variant="outline" onClick={() => setModalOpen(false)}>Cancel</Button>
-            <Button onClick={handleScan} disabled={isLoading || !textContent.trim()}>
+            <Button onClick={handleScanText} disabled={isLoading || !textContent.trim()}>
                 {isLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin"/> Scanning...</> : <><ScanLine className="mr-2 h-4 w-4" /> Scan Content</>}
             </Button>
         </DialogFooter>
@@ -181,30 +190,27 @@ export default function SubscriptionScanner({ onSubscriptionsFound }: Subscripti
             <ScanLine className="h-6 w-6 text-primary" />
             Detect Subscriptions
         </CardTitle>
-        <CardDescription>Use AI to automatically detect subscriptions from your emails or by pasting text.</CardDescription>
+        <CardDescription>Use AI to automatically detect subscriptions from your emails or linked bank accounts.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <Button onClick={() => openScanModal('Netflix')} className="h-12 text-lg font-bold" style={{backgroundColor: '#E50914', color: 'white'}}>Detect Netflix</Button>
-            <Button onClick={() => openScanModal('Spotify')} className="h-12 text-lg font-bold" style={{backgroundColor: '#1DB954', color: 'white'}}>Detect Spotify</Button>
-            <Button onClick={() => openScanModal('all')} variant="outline" className="h-12 text-lg border-2">
-                <Sparkles className="mr-2 h-5 w-5"/> Auto-Detect All
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <Button onClick={() => handleScanPlaid()} variant="outline" className="h-12 text-lg border-2">
+                <Banknote className="mr-2 h-5 w-5"/> Scan Bank Transactions
+            </Button>
+            <Button onClick={() => openTextScanModal('all')} variant="outline" className="h-12 text-lg border-2">
+                <Sparkles className="mr-2 h-5 w-5"/> Scan Pasted Text
             </Button>
         </div>
-        <Alert>
-            <AlertCircle className="h-4 w-4" />
-            <AlertTitle>Plaid & Gmail Integration Coming Soon!</AlertTitle>
-            <AlertDescription>
-                Soon, you'll be able to link your bank and email accounts for fully automatic detection. For now, you can paste text to scan.
-            </AlertDescription>
-        </Alert>
       </CardContent>
     </Card>
 
     <Dialog open={isModalOpen} onOpenChange={setModalOpen}>
         <DialogContent>
             {isLoading 
-                ? <div className="flex items-center justify-center p-12"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
+                ? <div className="flex flex-col items-center justify-center p-12 space-y-4">
+                    <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                    <p className="text-muted-foreground">Scanning for subscriptions...</p>
+                  </div>
                 : foundSubs.length > 0 
                     ? renderFoundSubscriptions() 
                     : renderScanPrompt()
