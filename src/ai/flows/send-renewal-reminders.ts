@@ -9,7 +9,7 @@
 import { ai } from '@/ai/genkit';
 import { z } from 'genkit';
 import { db } from '@/lib/firebase';
-import { collection, getDocs, query, where, Timestamp } from 'firebase/firestore';
+import { collection, getDocs, query, where, Timestamp, doc, getDoc } from 'firebase/firestore';
 import { Subscription } from '@/lib/types';
 
 // This tool simulates sending an email. In a real application, you would
@@ -62,20 +62,19 @@ const prompt = ai.definePrompt({
 export const sendRenewalRemindersFlow = ai.defineFlow(
   {
     name: 'sendRenewalRemindersFlow',
-    inputSchema: z.object({ userEmail: z.string(), userName: z.string() }),
     outputSchema: z.object({
       remindersSent: z.number(),
       errors: z.array(z.string()),
     }),
     tools: [sendEmailTool],
   },
-  async (input) => {
+  async () => {
     let remindersSent = 0;
     const errors: string[] = [];
 
     try {
       const today = new Date();
-      const sevenDaysFromNow = new Date(today.setDate(today.getDate() + 7));
+      const sevenDaysFromNow = new Date(new Date().setDate(today.getDate() + 7));
       
       const q = query(
         collection(db, 'subscriptions'),
@@ -90,23 +89,34 @@ export const sendRenewalRemindersFlow = ai.defineFlow(
         return { remindersSent: 0, errors: [] };
       }
 
-      for (const doc of querySnapshot.docs) {
-        const sub = doc.data() as Omit<Subscription, 'id'>;
+      for (const subDoc of querySnapshot.docs) {
+        const sub = subDoc.data() as Subscription;
+        
+        // Fetch user to check notification settings
+        const userDocRef = doc(db, 'users', sub.userId);
+        const userDoc = await getDoc(userDocRef);
+
+        if (!userDoc.exists() || !userDoc.data()?.notificationsEnabled) {
+            console.log(`Skipping notification for ${sub.name} for user ${sub.userId} (notifications disabled).`);
+            continue;
+        }
+        
+        const userData = userDoc.data();
         const renewalDate = (sub.renewalDate as unknown as Timestamp).toDate();
         const daysUntilRenewal = Math.ceil((renewalDate.getTime() - new Date().getTime()) / (1000 * 3600 * 24));
         
         try {
             const {output: emailBody} = await prompt({
-                userName: input.userName,
+                userName: userData.displayName || 'there',
                 subscriptionName: sub.name,
                 daysUntilRenewal,
                 renewalDate: renewalDate.toLocaleDateString(),
                 cost: sub.cost
             });
 
-            if(emailBody){
+            if(emailBody && userData.email){
                 const emailResult = await sendEmailTool({
-                    to: input.userEmail,
+                    to: userData.email,
                     subject: `Subscription Renewal Reminder: ${sub.name}`,
                     body: emailBody,
                 });
@@ -116,6 +126,8 @@ export const sendRenewalRemindersFlow = ai.defineFlow(
                 } else {
                     errors.push(`Failed to send email for ${sub.name}.`);
                 }
+            } else {
+                 errors.push(`Could not generate email body or user email missing for ${sub.name}.`);
             }
         } catch(e) {
             console.error(`Error processing subscription ${sub.name}`, e);
@@ -142,7 +154,7 @@ export const sendRenewalRemindersFlow = ai.defineFlow(
 import { run } from 'genkit';
 
 // This would be run by your scheduler (e.g., every day at 9 AM)
-run(sendRenewalRemindersFlow, { userEmail: 'user@example.com', userName: 'Alex' })
+run(sendRenewalRemindersFlow)
   .then(({ remindersSent, errors }) => {
     console.log(`Sent ${remindersSent} reminders.`);
     if (errors.length > 0) {
@@ -151,6 +163,6 @@ run(sendRenewalRemindersFlow, { userEmail: 'user@example.com', userName: 'Alex' 
   });
 */
 
-export async function sendRenewalReminders(userEmail: string, userName: string) {
-    return await sendRenewalRemindersFlow({ userEmail, userName });
+export async function sendRenewalReminders() {
+    return await sendRenewalRemindersFlow();
 }

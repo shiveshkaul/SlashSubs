@@ -27,7 +27,7 @@ interface AddSubscriptionSheetProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSave: (data: any) => void;
-  subscription?: Subscription;
+  subscription?: Omit<Subscription, 'userId'>; // userId is handled by the parent
 }
 
 export default function AddSubscriptionSheet({ open, onOpenChange, onSave, subscription }: AddSubscriptionSheetProps) {
@@ -48,14 +48,22 @@ export default function AddSubscriptionSheet({ open, onOpenChange, onSave, subsc
     } else {
       onSave(data)
     }
-    form.reset()
   }
 
+  // Reset form when sheet is closed or when the subscription to edit changes
+  React.useEffect(() => {
+    if (open) {
+      form.reset({
+        name: subscription?.name ?? "",
+        cost: subscription?.cost ?? 0,
+        renewalDate: subscription?.renewalDate,
+      });
+    }
+  }, [subscription, open, form]);
+
+
   return (
-    <Sheet open={open} onOpenChange={(isOpen) => {
-        onOpenChange(isOpen);
-        if (!isOpen) form.reset();
-    }}>
+    <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent>
         <SheetHeader>
           <SheetTitle className="font-headline">{isEditing ? 'Edit Subscription' : 'Add New Subscription'}</SheetTitle>

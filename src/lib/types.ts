@@ -1,5 +1,6 @@
 export type Subscription = {
   id: string;
+  userId: string;
   name: string;
   cost: number;
   renewalDate: Date;

@@ -21,7 +21,10 @@ export default function SubscriptionCard({ subscription, onEdit, onDelete, onUpd
   const [daysUntilRenewal, setDaysUntilRenewal] = useState(0);
 
   useEffect(() => {
-    setDaysUntilRenewal(differenceInDays(subscription.renewalDate, new Date()));
+    // Ensure renewalDate is a valid Date object before processing
+    if (subscription.renewalDate && subscription.renewalDate.getTime) {
+        setDaysUntilRenewal(differenceInDays(subscription.renewalDate, new Date()));
+    }
   }, [subscription.renewalDate]);
 
   const isSoon = daysUntilRenewal <= 7 && daysUntilRenewal >= 0;
@@ -87,7 +90,7 @@ export default function SubscriptionCard({ subscription, onEdit, onDelete, onUpd
         </CardDescription>
         <CardDescription className="flex items-center gap-2">
             <Calendar className="h-4 w-4" />
-            <span>Renews on {format(subscription.renewalDate, 'MMM d, yyyy')}</span>
+            <span>Renews on {subscription.renewalDate ? format(subscription.renewalDate, 'MMM d, yyyy') : 'N/A'}</span>
         </CardDescription>
       </CardHeader>
       <CardContent className="flex-grow">
@@ -119,7 +122,7 @@ export default function SubscriptionCard({ subscription, onEdit, onDelete, onUpd
         </div>
       </CardContent>
       <CardFooter className="flex justify-between items-center">
-        <p className="text-xs text-muted-foreground">Added: {format(subscription.dateAdded, 'MMM yyyy')}</p>
+        <p className="text-xs text-muted-foreground">Added: {subscription.dateAdded ? format(subscription.dateAdded, 'MMM yyyy') : 'N/A'}</p>
       </CardFooter>
     </Card>
   )
