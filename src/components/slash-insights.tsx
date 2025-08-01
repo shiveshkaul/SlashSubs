@@ -2,19 +2,21 @@
 
 import { useState } from 'react';
 import type { Subscription } from '@/lib/types';
-import { generateSavingInsights } from '@/ai/flows/generate-saving-insights';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
 import { Sparkles } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { useAuthState } from 'react-firebase-hooks/auth';
+import { auth } from '@/lib/firebase';
 
 interface SlashInsightsProps {
   subscriptions: Subscription[];
 }
 
 export default function SlashInsights({ subscriptions }: SlashInsightsProps) {
+  const [user] = useAuthState(auth);
   const [financialResources, setFinancialResources] = useState('');
   const [insights, setInsights] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -33,22 +35,33 @@ export default function SlashInsights({ subscriptions }: SlashInsightsProps) {
     setIsLoading(true);
     setInsights('');
     try {
-        const input = {
-            subscriptions: subscriptions.map(s => ({
-                name: s.name,
-                cost: s.cost,
-                renewalDate: s.renewalDate.toISOString().split('T')[0], // Format as YYYY-MM-DD
-            })),
-            financialResources,
-        };
-      const result = await generateSavingInsights(input);
-      setInsights(result.insights);
+        const token = await user?.getIdToken();
+        if (!token) throw new Error("Authentication required");
+
+        const response = await fetch('/api/insights', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`,
+          },
+          body: JSON.stringify({ financialResources }),
+        });
+
+        if (!response.ok) {
+          const errorData = await response.json();
+          throw new Error(errorData.error || "Failed to generate insights.");
+        }
+        
+        const result = await response.json();
+        setInsights(result.suggestions.join('\n'));
+
     } catch (error) {
       console.error(error);
+      const errorMessage = error instanceof Error ? error.message : "An unknown error occurred.";
       toast({
         variant: "destructive",
         title: "Error",
-        description: "Failed to generate insights. Please try again later.",
+        description: `Failed to generate insights. ${errorMessage}`,
       })
     } finally {
       setIsLoading(false);

@@ -14,12 +14,14 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription, SheetFo
 import { Calendar } from "@/components/ui/calendar"
 import { Calendar as CalendarIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
-import type { Subscription } from "@/lib/types"
+import type { Subscription, SubscriptionCategory } from "@/lib/types"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select"
 
 const formSchema = z.object({
   name: z.string().min(2, "Name must be at least 2 characters."),
   cost: z.coerce.number().positive("Cost must be a positive number."),
   renewalDate: z.date({ required_error: "A renewal date is required." }),
+  category: z.enum(['streaming', 'music', 'saas', 'other']),
 })
 
 type FormValues = z.infer<typeof formSchema>;
@@ -28,7 +30,7 @@ interface AddSubscriptionSheetProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSave: (data: any) => void;
-  subscription?: Omit<Subscription, 'userId'>; // userId is handled by the parent
+  subscription?: Omit<Subscription, 'userId' | 'dateAdded' | 'usage'>; 
 }
 
 export default function AddSubscriptionSheet({ open, onOpenChange, onSave, subscription }: AddSubscriptionSheetProps) {
@@ -39,7 +41,8 @@ export default function AddSubscriptionSheet({ open, onOpenChange, onSave, subsc
     defaultValues: {
       name: subscription?.name ?? "",
       cost: subscription?.cost ?? 0,
-      renewalDate: subscription?.renewalDate ?? new Date(),
+      renewalDate: subscription?.renewalDate ? new Date(subscription.renewalDate) : new Date(),
+      category: subscription?.category ?? 'other',
     },
   })
 
@@ -57,7 +60,8 @@ export default function AddSubscriptionSheet({ open, onOpenChange, onSave, subsc
       form.reset({
         name: subscription?.name ?? "",
         cost: subscription?.cost ?? 0,
-        renewalDate: subscription?.renewalDate ?? new Date(),
+        renewalDate: subscription?.renewalDate ? new Date(subscription.renewalDate) : new Date(),
+        category: subscription?.category ?? 'other',
       });
     }
   }, [subscription, open, form]);
@@ -134,6 +138,29 @@ export default function AddSubscriptionSheet({ open, onOpenChange, onSave, subsc
                         />
                       </PopoverContent>
                     </Popover>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="category"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Category</FormLabel>
+                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select a category" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="streaming">Streaming</SelectItem>
+                        <SelectItem value="music">Music</SelectItem>
+                        <SelectItem value="saas">SaaS</SelectItem>
+                        <SelectItem value="other">Other</SelectItem>
+                      </SelectContent>
+                    </Select>
                     <FormMessage />
                   </FormItem>
                 )}

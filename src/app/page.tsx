@@ -10,10 +10,9 @@ import AddSubscriptionSheet from '@/components/add-subscription-sheet';
 import SlashInsights from '@/components/slash-insights';
 import SubscriptionScanner from '@/components/subscription-scanner';
 import { Button } from '@/components/ui/button';
-import { Plus, LayoutGrid, List, Loader2, ExternalLink } from 'lucide-react';
+import { Plus, LayoutGrid, List, Loader2 } from 'lucide-react';
 import SubscriptionSummary from '@/components/subscription-summary';
-import { db, auth } from '@/lib/firebase';
-import { collection, addDoc, updateDoc, deleteDoc, doc, query, where, orderBy, Timestamp, onSnapshot } from "firebase/firestore";
+import { auth } from '@/lib/firebase';
 import { useToast } from "@/hooks/use-toast";
 
 
@@ -28,66 +27,75 @@ export default function Home() {
   const [isLoading, setIsLoading] = useState(true);
   const { toast } = useToast();
 
-  useEffect(() => {
-    if (!authLoading && !user) {
-      router.push('/login');
-    }
-  }, [user, authLoading, router]);
+  const getAuthToken = useCallback(async () => {
+    if (!user) return null;
+    return await user.getIdToken();
+  }, [user]);
 
-  const fetchSubscriptions = useCallback((userId: string) => {
+  const fetchSubscriptions = useCallback(async () => {
     setIsLoading(true);
-    const q = query(
-      collection(db, "subscriptions"), 
-      where("userId", "==", userId),
-      orderBy("renewalDate", "asc")
-    );
+    const token = await getAuthToken();
+    if (!token) {
+        setIsLoading(false);
+        return;
+    };
     
-    const unsubscribe = onSnapshot(q, (querySnapshot) => {
-      const subs: Subscription[] = [];
-      querySnapshot.forEach((doc) => {
-        const data = doc.data();
-        subs.push({ 
-          id: doc.id, 
-          ...data,
-          renewalDate: (data.renewalDate as Timestamp).toDate(),
-          dateAdded: (data.dateAdded as Timestamp).toDate(),
-        } as Subscription);
-      });
-      setSubscriptions(subs);
-      setIsLoading(false);
-    }, (error) => {
+    try {
+        const response = await fetch('/api/subs', {
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+        if (!response.ok) throw new Error('Failed to fetch');
+        const data = await response.json();
+        setSubscriptions(data.map((sub: any) => ({
+            ...sub,
+            renewalDate: new Date(sub.renewalDate),
+            dateAdded: new Date(sub.dateAdded),
+        })));
+    } catch (error) {
       console.error("Error fetching subscriptions: ", error);
       toast({
         variant: "destructive",
         title: "Error",
         description: "Failed to fetch subscriptions.",
       });
-      setIsLoading(false);
-    });
-
-    return unsubscribe;
-  }, [toast]);
+    } finally {
+        setIsLoading(false);
+    }
+  }, [getAuthToken, toast]);
 
   useEffect(() => {
-    if (user) {
-      const unsubscribe = fetchSubscriptions(user.uid);
-      return () => unsubscribe();
+    if (!authLoading && !user) {
+      router.push('/login');
     }
-  }, [user, fetchSubscriptions]);
+    if (user) {
+      fetchSubscriptions();
+    }
+  }, [user, authLoading, router, fetchSubscriptions]);
 
 
   const handleAddSubscription = async (subscription: Omit<Subscription, 'id' | 'dateAdded' | 'usage' | 'userId'>) => {
-    if (!user) return;
+    const token = await getAuthToken();
+    if (!token) return;
+    
     try {
-      const newSubscription = {
-        ...subscription,
-        userId: user.uid,
-        dateAdded: new Date(),
-        usage: Array(7).fill(false),
-      };
-      await addDoc(collection(db, "subscriptions"), newSubscription);
+      const response = await fetch('/api/subs', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify(subscription)
+      });
+      if (!response.ok) throw new Error('Failed to add subscription');
+      const newSub = await response.json();
+      setSubscriptions(prev => [...prev, {
+        ...newSub,
+        renewalDate: new Date(newSub.renewalDate),
+        dateAdded: new Date(newSub.dateAdded),
+      }]);
       toast({ title: "Success", description: "Subscription added." });
       setAddSheetOpen(false);
+      fetchSubscriptions(); // Refetch to be sure
     } catch (error) {
       console.error("Error adding document: ", error);
       toast({
@@ -99,13 +107,24 @@ export default function Home() {
   };
   
   const handleUpdateSubscription = async (subscription: Subscription) => {
+    const token = await getAuthToken();
+    if (!token) return;
     try {
-      const subDoc = doc(db, "subscriptions", subscription.id);
       const { id, ...subData } = subscription;
-      await updateDoc(subDoc, subData);
+      const response = await fetch(`/api/subs/${id}`, {
+        method: 'PUT',
+        headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify(subData)
+      });
+       if (!response.ok) throw new Error('Failed to update subscription');
+      
       toast({ title: "Success", description: "Subscription updated." });
       setEditingSubscription(undefined);
       setAddSheetOpen(false);
+      fetchSubscriptions();
     } catch (error) {
       console.error("Error updating document: ", error);
        toast({
@@ -127,9 +146,16 @@ export default function Home() {
   };
 
   const deleteSubscription = async (id: string) => {
+    const token = await getAuthToken();
+    if (!token) return;
     try {
-      await deleteDoc(doc(db, "subscriptions", id));
+      const response = await fetch(`/api/subs/${id}`, {
+          method: 'DELETE',
+          headers: { 'Authorization': `Bearer ${token}` }
+      });
+      if (!response.ok) throw new Error('Failed to delete');
       toast({ title: "Success", description: "Subscription deleted." });
+      fetchSubscriptions();
     } catch (error) {
       console.error("Error deleting document: ", error);
       toast({
@@ -146,8 +172,19 @@ export default function Home() {
       const newUsage = [...sub.usage];
       newUsage[usageIndex] = value;
       try {
-        const subDoc = doc(db, "subscriptions", id);
-        await updateDoc(subDoc, { usage: newUsage });
+        const token = await getAuthToken();
+        if (!token) return;
+
+        await fetch(`/api/subs/${id}`, {
+            method: 'PUT',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${token}`
+            },
+            body: JSON.stringify({ usage: newUsage })
+        });
+        // Optimistically update UI
+        setSubscriptions(subs => subs.map(s => s.id === id ? {...s, usage: newUsage} : s));
       } catch (error) {
         console.error("Error updating usage: ", error);
         toast({
@@ -155,20 +192,21 @@ export default function Home() {
           title: "Error",
           description: "Could not update usage.",
         });
+        // Revert optimistic update on error
+        fetchSubscriptions();
       }
     }
   };
   
-  const totalMonthlyCost = subscriptions.reduce((total, sub) => total + sub.cost, 0);
+  const totalMonthlyCost = subscriptions.reduce((total, sub) => sub.status === 'active' ? total + sub.cost : total, 0);
   
-  if (authLoading || !user) {
+  if (authLoading || (!user && !authError)) {
     return (
       <div className="flex justify-center items-center min-h-screen bg-background">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
       </div>
     );
   }
-
 
   return (
     <div className="flex flex-col min-h-screen bg-background">
@@ -200,7 +238,8 @@ export default function Home() {
                     name: sub.name,
                     cost: sub.cost,
                     // The date comes as YYYY-MM-DD string, so we need to adjust for timezone to avoid off-by-one day errors.
-                    renewalDate: new Date(sub.renewalDate.replace(/-/g, '/'))
+                    renewalDate: new Date(sub.renewalDate.replace(/-/g, '/')),
+                    category: sub.category,
                   };
                   handleAddSubscription(subData);
                 });
@@ -240,7 +279,6 @@ export default function Home() {
               />
             </div>
           )}
-
 
           <SlashInsights subscriptions={subscriptions} />
         </div>

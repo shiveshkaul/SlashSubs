@@ -1,7 +1,6 @@
 "use client"
 
 import { useState } from 'react';
-import { scanSubscriptions } from '@/ai/flows/scan-subscriptions';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
@@ -9,12 +8,15 @@ import { ScanLine, Loader2, Sparkles, AlertCircle } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
-
+import type { SubscriptionCategory } from '@/lib/types';
+import { useAuthState } from 'react-firebase-hooks/auth';
+import { auth } from '@/lib/firebase';
 
 interface FoundSubscription {
     name: string;
     cost: number;
     renewalDate: string;
+    category: SubscriptionCategory;
 }
 
 interface SubscriptionScannerProps {
@@ -22,6 +24,7 @@ interface SubscriptionScannerProps {
 }
 
 export default function SubscriptionScanner({ onSubscriptionsFound }: SubscriptionScannerProps) {
+  const [user] = useAuthState(auth);
   const [textContent, setTextContent] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [scanContext, setScanContext] = useState<string | null>(null);
@@ -43,10 +46,28 @@ export default function SubscriptionScanner({ onSubscriptionsFound }: Subscripti
 
     setIsLoading(true);
     try {
-      const result = await scanSubscriptions({ textContent, scanContext });
+      const token = await user?.getIdToken();
+      if (!token) throw new Error("Authentication required");
+
+      const response = await fetch('/api/integrations/scan-text', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`,
+        },
+        body: JSON.stringify({ textContent, scanContext }),
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.error || "Failed to scan text.");
+      }
+      
+      const result = await response.json();
+
       if (result.subscriptions && result.subscriptions.length > 0) {
         setFoundSubs(result.subscriptions);
-        setCheckedSubs(result.subscriptions.reduce((acc, sub, index) => ({...acc, [index]: true }), {}));
+        setCheckedSubs(result.subscriptions.reduce((acc:any, sub:any, index:number) => ({...acc, [index]: true }), {}));
         setModalOpen(true);
       } else {
         toast({
@@ -56,19 +77,26 @@ export default function SubscriptionScanner({ onSubscriptionsFound }: Subscripti
       }
     } catch (error) {
       console.error(error);
+      const errorMessage = error instanceof Error ? error.message : "An unknown error occurred.";
       toast({
         variant: "destructive",
         title: "Error",
-        description: "Failed to scan for subscriptions. Please try again later.",
+        description: `Failed to scan for subscriptions. ${errorMessage}`,
       })
     } finally {
       setIsLoading(false);
-      setTextContent('');
+      // Keep modal open if subs were found, otherwise reset text
+      if (foundSubs.length === 0) {
+        setTextContent('');
+      }
     }
   };
 
   const openScanModal = (context: string | null) => {
     setScanContext(context);
+    setFoundSubs([]);
+    setTextContent('');
+    setCheckedSubs({});
     setModalOpen(true);
   }
 
