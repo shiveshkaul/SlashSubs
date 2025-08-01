@@ -27,15 +27,20 @@ export default function NotificationBell({ user: userProp }: NotificationBellPro
   const getAuthToken = useCallback(async (forceRefresh = false) => {
     if (!user) return null;
     try {
-        return await user.getIdToken(forceRefresh);
+        // Force refresh the token to ensure it's not expired
+        return await user.getIdToken(true);
     } catch (e) {
         console.error("Error getting auth token:", e);
+        // This can happen if the session is invalidated. Redirect to login.
         router.push('/login');
         return null;
     }
   }, [user, router]);
 
   const fetchAlerts = useCallback(async () => {
+    // Ensure we have a valid user before proceeding
+    if (!user) return;
+    
     const token = await getAuthToken();
     if (!token) return;
 
@@ -58,16 +63,17 @@ export default function NotificationBell({ user: userProp }: NotificationBellPro
         description: "Could not fetch notifications.",
       });
     }
-  }, [getAuthToken, toast]);
+  }, [getAuthToken, toast, user]);
 
   useEffect(() => {
-    if (user) {
+    // Only fetch alerts if we are not in a loading state and the user object is available.
+    if (!loading && user) {
       fetchAlerts();
       // Optional: Set up polling to refresh alerts periodically
       const interval = setInterval(fetchAlerts, 60000); // every minute
       return () => clearInterval(interval);
     }
-  }, [user, fetchAlerts]);
+  }, [user, loading, fetchAlerts]);
 
   const handleMarkAsRead = async (alertId: string) => {
     const token = await getAuthToken();
@@ -82,7 +88,7 @@ export default function NotificationBell({ user: userProp }: NotificationBellPro
       
       // Optimistically update the UI
       setAlerts(prev => prev.map(a => a.id === alertId ? { ...a, read: true } : a));
-      setUnreadCount(prev => prev - 1);
+      setUnreadCount(prev => prev > 0 ? prev - 1 : 0);
 
     } catch (error) {
        console.error("Error marking alert as read:", error);
