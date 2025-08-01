@@ -357,20 +357,22 @@ export default function SubscriptionScanner({ onSubscriptionsFound }: Subscripti
       <CardContent className="space-y-4">
         <ScrollArea className="w-full">
             <div className="flex space-x-4 pb-4">
-                <Button onClick={() => handleScanPlaid()} variant="outline" className="h-24 w-24 flex-shrink-0 flex-col gap-2 p-2 border-2">
-                    <Banknote className="h-8 w-8"/> 
-                    <span className="text-xs font-semibold">Scan Bank</span>
-                </Button>
+                <div 
+                    onClick={() => handleScanPlaid()}
+                    className="flex flex-col items-center justify-center h-28 w-28 p-2 border-2 rounded-lg cursor-pointer hover:bg-muted transition-colors flex-shrink-0"
+                >
+                    <Banknote className="h-8 w-8 mb-2"/> 
+                    <span className="text-xs font-semibold text-center whitespace-normal">Scan Bank</span>
+                </div>
                 {subscriptionProviders.map(provider => (
-                    <Button 
+                    <div
                         key={provider.name}
-                        onClick={() => openTextScanModal(provider.name)} 
-                        variant="outline" 
-                        className="h-24 w-24 flex-shrink-0 flex-col justify-start gap-2 p-2 border-2"
+                        onClick={() => openTextScanModal(provider.name)}
+                        className="flex flex-col items-center justify-center h-28 w-28 p-2 border-2 rounded-lg cursor-pointer hover:bg-muted transition-colors flex-shrink-0"
                     >
-                        <Image src={provider.logo} alt={provider.name} width={48} height={48} className="rounded-md" />
-                        <span className="text-xs font-semibold whitespace-nowrap text-center">{provider.name}</span>
-                    </Button>
+                        <Image src={provider.logo} alt={provider.name} width={48} height={48} className="rounded-md mb-2" />
+                        <span className="text-xs font-semibold text-center whitespace-normal">{provider.name}</span>
+                    </div>
                 ))}
             </div>
             <ScrollBar orientation="horizontal" />
@@ -401,3 +403,5 @@ export default function SubscriptionScanner({ onSubscriptionsFound }: Subscripti
     </>
   );
 }
+
+    
