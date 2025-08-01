@@ -8,21 +8,32 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import type { Alert } from "@/lib/types";
 import { formatDistanceToNow } from "date-fns";
+import { auth } from "@/lib/firebase";
+import { useAuthState } from "react-firebase-hooks/auth";
+import { useRouter } from "next/navigation";
 
 interface NotificationBellProps {
-  user: User;
+    user: User;
 }
 
-export default function NotificationBell({ user }: NotificationBellProps) {
+export default function NotificationBell({ user: userProp }: NotificationBellProps) {
+  const [user, loading, error] = useAuthState(auth);
+  const router = useRouter();
   const [alerts, setAlerts] = useState<Alert[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [popoverOpen, setPopoverOpen] = useState(false);
   const { toast } = useToast();
 
-  const getAuthToken = useCallback(async () => {
+  const getAuthToken = useCallback(async (forceRefresh = false) => {
     if (!user) return null;
-    return await user.getIdToken();
-  }, [user]);
+    try {
+        return await user.getIdToken(forceRefresh);
+    } catch (e) {
+        console.error("Error getting auth token:", e);
+        router.push('/login');
+        return null;
+    }
+  }, [user, router]);
 
   const fetchAlerts = useCallback(async () => {
     const token = await getAuthToken();
@@ -32,7 +43,10 @@ export default function NotificationBell({ user }: NotificationBellProps) {
       const response = await fetch('/api/alerts', {
         headers: { 'Authorization': `Bearer ${token}` }
       });
-      if (!response.ok) throw new Error("Failed to fetch alerts");
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.error || "Failed to fetch alerts");
+      };
       const data: Alert[] = await response.json();
       setAlerts(data);
       setUnreadCount(data.filter(a => !a.read).length);

@@ -29,15 +29,24 @@ export default function Home() {
 
   const getAuthToken = useCallback(async (forceRefresh = false) => {
     if (!user) return null;
-    return await user.getIdToken(forceRefresh);
-  }, [user]);
+    try {
+      return await user.getIdToken(forceRefresh);
+    } catch (error) {
+      console.error("Error getting auth token:", error);
+      // This could happen if the user's session is invalidated, e.g., password change.
+      // Redirecting to login seems like a safe fallback.
+      router.push('/login');
+      return null;
+    }
+  }, [user, router]);
 
   const fetchSubscriptions = useCallback(async () => {
     setIsLoading(true);
     const token = await getAuthToken();
     if (!token) {
+        // If there's no token, we don't need to continue.
+        // The useEffect hook will handle redirection if the user is not logged in.
         setIsLoading(false);
-        // Don't toast here, as auth state change will handle redirects
         return;
     };
     
