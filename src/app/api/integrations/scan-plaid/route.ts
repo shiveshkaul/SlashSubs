@@ -17,7 +17,13 @@ async function scanPlaidForSubscriptions(req: NextRequest) {
   }
   
   try {
-    const accessToken = decrypt(prefs.plaidAccessToken);
+    let accessToken: string;
+    try {
+        accessToken = decrypt(prefs.plaidAccessToken);
+    } catch (e) {
+        console.error("Plaid token decryption failed:", e);
+        throw new ApiError(500, "Could not decrypt Plaid access token. Please reconnect your bank account.");
+    }
     const result = await scanTransactionsFromPlaid({ userId, accessToken });
     
     // Here you would typically check for existing subscriptions before adding new ones
@@ -43,6 +49,7 @@ async function scanPlaidForSubscriptions(req: NextRequest) {
     
     return NextResponse.json({ subscriptions: result.subscriptions });
   } catch (error) {
+    if (error instanceof ApiError) throw error;
     console.error("AI Plaid scanning failed: ", error);
     throw new ApiError(500, "Failed to scan Plaid transactions for subscriptions.");
   }

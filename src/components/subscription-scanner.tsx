@@ -82,7 +82,7 @@ const subscriptionProviders = [
     { name: 'DoorDash DashPass', logo: 'https://logo.clearbit.com/doordash.com?size=128' },
     { name: 'Uber One', logo: 'https://logo.clearbit.com/uber.com?size=128' },
     { name: 'Postmates Unlimited', logo: 'https://logo.clearbit.com/postmates.com?size=128' },
-    { name: 'Peloton', logo: 'https://logo.clearbit.com/peloton.com?size=128' },
+    { name: 'Peloton', logo: 'https://logo.clearbit.com/onepeloton.com?size=128' },
     { name: 'ClassPass', logo: 'https://logo.clearbit.com/classpass.com?size=128' },
     { name: 'Fitbit Premium', logo: 'https://logo.clearbit.com/fitbit.com?size=128' },
     { name: 'MyFitnessPal Premium', logo: 'https://logo.clearbit.com/myfitnesspal.com?size=128' },
@@ -379,10 +379,10 @@ export default function SubscriptionScanner({ onSubscriptionsFound }: Subscripti
     <>
     <Card className="bg-card/50">
       <CardHeader>
-        <CardTitle className="font-headline text-2xl flex items-center gap-3">
+        <DialogTitle className="font-headline text-2xl flex items-center gap-3">
             <ScanLine className="h-6 w-6 text-primary" />
             Detect Subscriptions
-        </CardTitle>
+        </DialogTitle>
         <CardDescription>Select a service to scan for, or connect your financial accounts for a full scan.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
