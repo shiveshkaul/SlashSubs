@@ -8,6 +8,7 @@ import AppHeader from '@/components/app-header';
 import SubscriptionCard from '@/components/subscription-card';
 import AddSubscriptionSheet from '@/components/add-subscription-sheet';
 import SlashInsights from '@/components/slash-insights';
+import SubscriptionScanner from '@/components/subscription-scanner';
 import { Button } from '@/components/ui/button';
 import { Plus, LayoutGrid, List, Loader2 } from 'lucide-react';
 import SubscriptionSummary from '@/components/subscription-summary';
@@ -115,8 +116,8 @@ export default function Home() {
     }
   };
 
-  const openAddSheet = () => {
-    setEditingSubscription(undefined);
+  const openAddSheet = (sub?: Partial<Subscription>) => {
+    setEditingSubscription(sub && sub.id ? sub as Subscription : undefined);
     setAddSheetOpen(true);
   }
 
@@ -186,10 +187,24 @@ export default function Home() {
               <Button variant="outline" size="icon" onClick={() => setViewMode('summary')} className={viewMode === 'summary' ? 'bg-primary text-primary-foreground' : ''}>
                 <List className="h-4 w-4" />
               </Button>
-              <Button onClick={openAddSheet}>
+              <Button onClick={() => openAddSheet()}>
                 <Plus className="mr-2 h-4 w-4" /> Add Subscription
               </Button>
             </div>
+          </div>
+
+          <div className="mb-8">
+            <SubscriptionScanner onSubscriptionsFound={(subs) => {
+                subs.forEach(sub => {
+                  const subData = {
+                    name: sub.name,
+                    cost: sub.cost,
+                    // The date comes as YYYY-MM-DD string, so we need to adjust for timezone to avoid off-by-one day errors.
+                    renewalDate: new Date(sub.renewalDate.replace(/-/g, '/'))
+                  };
+                  handleAddSubscription(subData);
+                });
+            }} />
           </div>
           
           {isLoading ? (
