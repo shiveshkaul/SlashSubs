@@ -5,7 +5,7 @@ import type { Subscription } from '@/lib/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
-import { Sparkles } from 'lucide-react';
+import { Sparkles, Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { useAuthState } from 'react-firebase-hooks/auth';
@@ -18,7 +18,7 @@ interface SlashInsightsProps {
 export default function SlashInsights({ subscriptions }: SlashInsightsProps) {
   const [user] = useAuthState(auth);
   const [financialResources, setFinancialResources] = useState('');
-  const [insights, setInsights] = useState('');
+  const [insights, setInsights] = useState<string[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const { toast } = useToast();
 
@@ -33,7 +33,7 @@ export default function SlashInsights({ subscriptions }: SlashInsightsProps) {
     }
 
     setIsLoading(true);
-    setInsights('');
+    setInsights([]);
     try {
         const token = await user?.getIdToken();
         if (!token) throw new Error("Authentication required");
@@ -53,7 +53,7 @@ export default function SlashInsights({ subscriptions }: SlashInsightsProps) {
         }
         
         const result = await response.json();
-        setInsights(result.suggestions.join('\n'));
+        setInsights(result.suggestions);
 
     } catch (error) {
       console.error(error);
@@ -87,7 +87,7 @@ export default function SlashInsights({ subscriptions }: SlashInsightsProps) {
           />
         </div>
         <Button onClick={handleGenerateInsights} disabled={isLoading || !financialResources.trim()}>
-          {isLoading ? 'Generating...' : 'Generate Insights'}
+          {isLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin"/> Generating...</> : 'Generate Insights'}
         </Button>
 
         {isLoading && (
@@ -98,12 +98,16 @@ export default function SlashInsights({ subscriptions }: SlashInsightsProps) {
             </div>
         )}
 
-        {insights && (
+        {insights.length > 0 && (
           <Alert variant="default" className="border-accent/50 bg-transparent">
             <Sparkles className="h-4 w-4 !text-accent" />
             <AlertTitle className="text-accent font-headline">Your Insights</AlertTitle>
             <AlertDescription className="whitespace-pre-wrap text-foreground/90">
-              {insights}
+              <ul className="list-disc pl-5 space-y-2">
+                {insights.map((insight, index) => (
+                    <li key={index}>{insight}</li>
+                ))}
+              </ul>
             </AlertDescription>
           </Alert>
         )}
