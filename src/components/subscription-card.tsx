@@ -2,13 +2,25 @@
 
 import { useEffect, useState } from "react"
 import { differenceInDays, format } from "date-fns"
-import { Bell, Calendar, DollarSign, Trash2, TrendingUp, MoreVertical, Pencil } from "lucide-react"
+import { Bell, Calendar, DollarSign, Trash2, TrendingUp, MoreVertical, Pencil, ExternalLink } from "lucide-react"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import type { Subscription } from "@/lib/types"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import Link from "next/link"
+
+const CANCELLATION_LINKS: Record<string, string> = {
+    'netflix': 'https://www.netflix.com/cancelplan',
+    'spotify': 'https://www.spotify.com/account/subscription/cancel',
+    'hulu': 'https://help.hulu.com/s/article/manage-subscription',
+    'disney+': 'https://help.disneyplus.com/csp',
+    'adobe': 'https://account.adobe.com/plans',
+    'microsoft 365': 'https://account.microsoft.com/services/microsoft365/billing',
+    'amazon prime': 'https://www.amazon.com/gp/help/customer/display.html?nodeId=G34E863Y75DM6464',
+    'peloton': 'https://support.onepeloton.com/s/article/115004332824-Canceling-Or-Pausing-Your-Peloton-App-Membership'
+};
 
 interface SubscriptionCardProps {
   subscription: Subscription
@@ -30,6 +42,8 @@ export default function SubscriptionCard({ subscription, onEdit, onDelete, onUpd
   const isSoon = daysUntilRenewal <= 7 && daysUntilRenewal >= 0;
 
   const weekDays = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+
+  const cancellationLink = CANCELLATION_LINKS[subscription.name.toLowerCase()];
 
   return (
     <Card className="flex flex-col hover:shadow-lg hover:border-primary/50 transition-all duration-300">
@@ -60,6 +74,15 @@ export default function SubscriptionCard({ subscription, onEdit, onDelete, onUpd
                     <Pencil className="mr-2 h-4 w-4" />
                     <span>Edit</span>
                   </DropdownMenuItem>
+                  {cancellationLink && (
+                    <DropdownMenuItem asChild>
+                      <Link href={cancellationLink} target="_blank">
+                        <ExternalLink className="mr-2 h-4 w-4" />
+                        <span>Cancel</span>
+                      </Link>
+                    </DropdownMenuItem>
+                  )}
+                  <DropdownMenuSeparator />
                   <AlertDialog>
                       <AlertDialogTrigger asChild>
                           <button className="relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none transition-colors focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50 w-full text-destructive hover:bg-destructive/10">

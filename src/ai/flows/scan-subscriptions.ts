@@ -13,6 +13,7 @@ import {z} from 'genkit';
 
 const ScanSubscriptionsInputSchema = z.object({
   textContent: z.string().describe('The text content to scan for subscriptions, like an email or bank statement.'),
+  scanContext: z.string().nullable().describe("A hint about a specific service to look for, e.g., 'Netflix' or 'all' for a general scan."),
 });
 export type ScanSubscriptionsInput = z.infer<typeof ScanSubscriptionsInputSchema>;
 
@@ -43,6 +44,15 @@ For each subscription you find, please extract the following details:
 - The next renewal date.
 
 If a renewal date is not explicitly mentioned, calculate the next likely renewal date based on the information provided (e.g., if it says "billed monthly" and the document date is Jan 15, the next renewal is Feb 15). Assume today's date is ${new Date().toLocaleDateString('en-CA')}. Format all dates as YYYY-MM-DD.
+
+{{#if scanContext}}
+{{#if (eq scanContext 'all')}}
+You are scanning for ALL possible subscriptions. Be thorough.
+{{else}}
+The user is specifically looking for '{{scanContext}}'. Please prioritize finding this subscription. A typical cost for {{scanContext}} is around $9.99-$22.99. Use this as a hint.
+{{/if}}
+{{/if}}
+
 
 Here is the text to analyze:
 ---

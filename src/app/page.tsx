@@ -10,7 +10,7 @@ import AddSubscriptionSheet from '@/components/add-subscription-sheet';
 import SlashInsights from '@/components/slash-insights';
 import SubscriptionScanner from '@/components/subscription-scanner';
 import { Button } from '@/components/ui/button';
-import { Plus, LayoutGrid, List, Loader2 } from 'lucide-react';
+import { Plus, LayoutGrid, List, Loader2, ExternalLink } from 'lucide-react';
 import SubscriptionSummary from '@/components/subscription-summary';
 import { db, auth } from '@/lib/firebase';
 import { collection, addDoc, updateDoc, deleteDoc, doc, query, where, orderBy, Timestamp, onSnapshot } from "firebase/firestore";
@@ -227,7 +227,7 @@ export default function Home() {
               ) : (
                 <div className="col-span-full text-center py-12 bg-card rounded-lg">
                   <p className="text-muted-foreground text-lg font-medium">No subscriptions yet.</p>
-                  <p className="text-muted-foreground mt-1">Click "Add Subscription" to get started!</p>
+                  <p className="text-muted-foreground mt-1">Click "Add Subscription" or "Detect Subscriptions" to get started!</p>
                 </div>
               )}
             </div>

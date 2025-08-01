@@ -5,9 +5,11 @@ import { scanSubscriptions } from '@/ai/flows/scan-subscriptions';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
-import { ScanLine, Loader2 } from 'lucide-react';
+import { ScanLine, Loader2, Sparkles, AlertCircle } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
+
 
 interface FoundSubscription {
     name: string;
@@ -22,6 +24,11 @@ interface SubscriptionScannerProps {
 export default function SubscriptionScanner({ onSubscriptionsFound }: SubscriptionScannerProps) {
   const [textContent, setTextContent] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [scanContext, setScanContext] = useState<string | null>(null);
+  const [isModalOpen, setModalOpen] = useState(false);
+  const [foundSubs, setFoundSubs] = useState<FoundSubscription[]>([]);
+  const [checkedSubs, setCheckedSubs] = useState<Record<string, boolean>>({});
+
   const { toast } = useToast();
 
   const handleScan = async () => {
@@ -36,14 +43,11 @@ export default function SubscriptionScanner({ onSubscriptionsFound }: Subscripti
 
     setIsLoading(true);
     try {
-      const result = await scanSubscriptions({ textContent });
+      const result = await scanSubscriptions({ textContent, scanContext });
       if (result.subscriptions && result.subscriptions.length > 0) {
-        onSubscriptionsFound(result.subscriptions);
-        toast({
-            title: "Subscriptions Found!",
-            description: `We found ${result.subscriptions.length} new subscription(s). They have been added to your dashboard.`
-        });
-        setTextContent('');
+        setFoundSubs(result.subscriptions);
+        setCheckedSubs(result.subscriptions.reduce((acc, sub, index) => ({...acc, [index]: true }), {}));
+        setModalOpen(true);
       } else {
         toast({
             title: "No Subscriptions Found",
@@ -59,31 +63,124 @@ export default function SubscriptionScanner({ onSubscriptionsFound }: Subscripti
       })
     } finally {
       setIsLoading(false);
+      setTextContent('');
     }
   };
 
-  return (
-    <Card className="bg-card/50 border-dashed border-2">
-      <CardHeader>
-        <CardTitle className="font-headline text-2xl flex items-center gap-3">
-            <ScanLine className="h-6 w-6 text-primary" />
-            Auto-Scan Subscriptions
-        </CardTitle>
-        <CardDescription>Paste content from your email or bank statements, and our AI will find and add your subscriptions for you.</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <div>
-          <Textarea
+  const openScanModal = (context: string | null) => {
+    setScanContext(context);
+    setModalOpen(true);
+  }
+
+  const handleConfirmAdd = () => {
+    const subsToAdd = foundSubs.filter((_, index) => checkedSubs[index]);
+    if (subsToAdd.length > 0) {
+      onSubscriptionsFound(subsToAdd);
+      toast({
+          title: "Subscriptions Added!",
+          description: `We added ${subsToAdd.length} new subscription(s) to your dashboard.`
+      });
+    }
+    setModalOpen(false);
+    setFoundSubs([]);
+    setCheckedSubs({});
+  }
+
+  const handleCheckboxChange = (index: number) => {
+    setCheckedSubs(prev => ({ ...prev, [index]: !prev[index] }));
+  }
+
+  const renderFoundSubscriptions = () => (
+    <div className="space-y-4">
+      <DialogHeader>
+        <DialogTitle className="font-headline flex items-center gap-2"><Sparkles className="h-5 w-5 text-accent"/> Subscriptions Found</DialogTitle>
+        <DialogDescription>
+            Review the subscriptions we found. Uncheck any you don't want to add.
+        </DialogDescription>
+      </DialogHeader>
+      <div className="space-y-3 max-h-60 overflow-y-auto">
+        {foundSubs.map((sub, index) => (
+          <div key={index} className="flex items-center justify-between p-3 rounded-md border bg-muted/50">
+            <div>
+              <p className="font-semibold">{sub.name}</p>
+              <p className="text-sm text-muted-foreground">${sub.cost.toFixed(2)} / month - Renews on {sub.renewalDate}</p>
+            </div>
+            <input 
+                type="checkbox"
+                checked={checkedSubs[index] ?? false}
+                onChange={() => handleCheckboxChange(index)}
+                className="h-5 w-5 rounded border-gray-300 text-primary focus:ring-primary"
+            />
+          </div>
+        ))}
+      </div>
+      <DialogFooter>
+        <Button variant="outline" onClick={() => setModalOpen(false)}>Cancel</Button>
+        <Button onClick={handleConfirmAdd} className="bg-primary text-primary-foreground">
+          Add Selected ({Object.values(checkedSubs).filter(Boolean).length})
+        </Button>
+      </DialogFooter>
+    </div>
+  )
+
+  const renderScanPrompt = () => (
+     <div className="space-y-4">
+        <DialogHeader>
+            <DialogTitle className="font-headline">
+                Scan for {scanContext === 'all' ? 'All Subscriptions' : `${scanContext}`}
+            </DialogTitle>
+            <DialogDescription>
+                Paste content from an email or bank statement below. Our AI will find the details.
+            </DialogDescription>
+        </DialogHeader>
+        <Textarea
             placeholder="Paste your content here..."
             value={textContent}
             onChange={(e) => setTextContent(e.target.value)}
-            rows={6}
-          />
+            rows={8}
+            />
+        <DialogFooter>
+            <Button variant="outline" onClick={() => setModalOpen(false)}>Cancel</Button>
+            <Button onClick={handleScan} disabled={isLoading}>
+                {isLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin"/> Scanning...</> : <><ScanLine className="mr-2 h-4 w-4" /> Scan Content</>}
+            </Button>
+        </DialogFooter>
+    </div>
+  )
+
+  return (
+    <>
+    <Card className="bg-card/50">
+      <CardHeader>
+        <CardTitle className="font-headline text-2xl flex items-center gap-3">
+            <Sparkles className="h-6 w-6 text-primary" />
+            Detect Subscriptions
+        </CardTitle>
+        <CardDescription>Use AI to automatically detect subscriptions from your emails or linked bank accounts.</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <Button onClick={() => openScanModal('Netflix')} style={{backgroundColor: '#E50914', color: 'white'}} className="h-12 text-lg font-bold">Detect Netflix</Button>
+            <Button onClick={() => openScanModal('Spotify')} style={{backgroundColor: '#1DB954', color: 'white'}} className="h-12 text-lg font-bold">Detect Spotify</Button>
+            <Button onClick={() => openScanModal('all')} variant="outline" className="h-12 text-lg border-2">
+                <ScanLine className="mr-2 h-5 w-5"/> Auto-Detect All
+            </Button>
         </div>
-        <Button onClick={handleScan} disabled={isLoading}>
-          {isLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin"/> Scanning...</> : <><ScanLine className="mr-2 h-4 w-4" /> Scan for Subscriptions</>}
-        </Button>
+        <Alert>
+            <AlertCircle className="h-4 w-4" />
+            <AlertTitle>Plaid Integration Coming Soon!</AlertTitle>
+            <AlertDescription>
+                Soon, you'll be able to link your bank account via Plaid for fully automatic detection. For now, you can paste text to scan.
+            </AlertDescription>
+        </Alert>
       </CardContent>
     </Card>
+
+    <Dialog open={isModalOpen} onOpenChange={setModalOpen}>
+        <DialogContent>
+            {foundSubs.length > 0 ? renderFoundSubscriptions() : renderScanPrompt()}
+        </DialogContent>
+    </Dialog>
+    </>
   );
 }
