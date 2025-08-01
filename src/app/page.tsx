@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import type { Subscription, UserSettings } from '@/lib/types';
 import AppHeader from '@/components/app-header';
 import SubscriptionCard from '@/components/subscription-card';
@@ -9,57 +9,92 @@ import SlashInsights from '@/components/slash-insights';
 import { Button } from '@/components/ui/button';
 import { Plus, LayoutGrid, List } from 'lucide-react';
 import SubscriptionSummary from '@/components/subscription-summary';
+import { db } from '@/lib/firebase';
+import { collection, getDocs, addDoc, updateDoc, deleteDoc, doc, query, orderBy, Timestamp, onSnapshot } from "firebase/firestore";
+import { useToast } from "@/hooks/use-toast";
 
-const initialSubscriptions: Subscription[] = [
-  {
-    id: '1',
-    name: 'Netflix',
-    cost: 15.49,
-    renewalDate: new Date(new Date().setDate(new Date().getDate() + 15)),
-    dateAdded: new Date('2023-01-10'),
-    usage: [true, true, false, true, true, false, true],
-  },
-  {
-    id: '2',
-    name: 'Spotify',
-    cost: 9.99,
-    renewalDate: new Date(new Date().setDate(new Date().getDate() + 22)),
-    dateAdded: new Date('2022-11-05'),
-    usage: [true, true, true, true, true, true, true],
-  },
-  {
-    id: '3',
-    name: 'Adobe Creative Cloud',
-    cost: 54.99,
-    renewalDate: new Date(new Date().setDate(new Date().getDate() + 5)),
-    dateAdded: new Date('2023-09-01'),
-    usage: [true, false, false, true, false, false, false],
-  },
-];
 
 export default function Home() {
-  const [subscriptions, setSubscriptions] = useState<Subscription[]>(initialSubscriptions);
+  const [subscriptions, setSubscriptions] = useState<Subscription[]>([]);
   const [settings, setSettings] = useState<UserSettings>({ name: 'Alex', notificationsEnabled: true });
   const [isAddSheetOpen, setAddSheetOpen] = useState(false);
   const [editingSubscription, setEditingSubscription] = useState<Subscription | undefined>(undefined);
   const [viewMode, setViewMode] = useState<'card' | 'summary'>('card');
+  const [isLoading, setIsLoading] = useState(true);
+  const { toast } = useToast();
+
+  const fetchSubscriptions = useCallback(() => {
+    setIsLoading(true);
+    const q = query(collection(db, "subscriptions"), orderBy("renewalDate", "asc"));
+    
+    const unsubscribe = onSnapshot(q, (querySnapshot) => {
+      const subs: Subscription[] = [];
+      querySnapshot.forEach((doc) => {
+        const data = doc.data();
+        subs.push({ 
+          id: doc.id, 
+          ...data,
+          renewalDate: (data.renewalDate as Timestamp).toDate(),
+          dateAdded: (data.dateAdded as Timestamp).toDate(),
+        } as Subscription);
+      });
+      setSubscriptions(subs);
+      setIsLoading(false);
+    }, (error) => {
+      console.error("Error fetching subscriptions: ", error);
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: "Failed to fetch subscriptions.",
+      });
+      setIsLoading(false);
+    });
+
+    return unsubscribe;
+  }, [toast]);
+
+  useEffect(() => {
+    const unsubscribe = fetchSubscriptions();
+    return () => unsubscribe();
+  }, [fetchSubscriptions]);
 
 
-  const handleAddSubscription = (subscription: Omit<Subscription, 'id' | 'dateAdded' | 'usage'>) => {
-    const newSubscription: Subscription = {
-      ...subscription,
-      id: crypto.randomUUID(),
-      dateAdded: new Date(),
-      usage: Array(7).fill(false),
-    };
-    setSubscriptions(prev => [...prev, newSubscription].sort((a, b) => a.renewalDate.getTime() - b.renewalDate.getTime()));
-    setAddSheetOpen(false);
+  const handleAddSubscription = async (subscription: Omit<Subscription, 'id' | 'dateAdded' | 'usage'>) => {
+    try {
+      const newSubscription = {
+        ...subscription,
+        dateAdded: new Date(),
+        usage: Array(7).fill(false),
+      };
+      await addDoc(collection(db, "subscriptions"), newSubscription);
+      toast({ title: "Success", description: "Subscription added." });
+      setAddSheetOpen(false);
+    } catch (error) {
+      console.error("Error adding document: ", error);
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: "Could not add subscription.",
+      });
+    }
   };
   
-  const handleUpdateSubscription = (subscription: Subscription) => {
-    setSubscriptions(prev => prev.map(s => s.id === subscription.id ? subscription : s).sort((a, b) => a.renewalDate.getTime() - b.renewalDate.getTime()));
-    setEditingSubscription(undefined);
-    setAddSheetOpen(false);
+  const handleUpdateSubscription = async (subscription: Subscription) => {
+    try {
+      const subDoc = doc(db, "subscriptions", subscription.id);
+      const { id, ...subData } = subscription;
+      await updateDoc(subDoc, subData);
+      toast({ title: "Success", description: "Subscription updated." });
+      setEditingSubscription(undefined);
+      setAddSheetOpen(false);
+    } catch (error) {
+      console.error("Error updating document: ", error);
+       toast({
+        variant: "destructive",
+        title: "Error",
+        description: "Could not update subscription.",
+      });
+    }
   };
 
   const openAddSheet = () => {
@@ -72,21 +107,37 @@ export default function Home() {
     setAddSheetOpen(true);
   };
 
-  const deleteSubscription = (id: string) => {
-    setSubscriptions(prev => prev.filter(sub => sub.id !== id));
+  const deleteSubscription = async (id: string) => {
+    try {
+      await deleteDoc(doc(db, "subscriptions", id));
+      toast({ title: "Success", description: "Subscription deleted." });
+    } catch (error) {
+      console.error("Error deleting document: ", error);
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: "Could not delete subscription.",
+      });
+    }
   };
 
-  const updateSubscriptionUsage = (id: string, usageIndex: number, value: boolean) => {
-    setSubscriptions(prev =>
-      prev.map(sub => {
-        if (sub.id === id) {
-          const newUsage = [...sub.usage];
-          newUsage[usageIndex] = value;
-          return { ...sub, usage: newUsage };
-        }
-        return sub;
-      })
-    );
+  const updateSubscriptionUsage = async (id: string, usageIndex: number, value: boolean) => {
+    const sub = subscriptions.find(s => s.id === id);
+    if (sub) {
+      const newUsage = [...sub.usage];
+      newUsage[usageIndex] = value;
+      try {
+        const subDoc = doc(db, "subscriptions", id);
+        await updateDoc(subDoc, { usage: newUsage });
+      } catch (error) {
+        console.error("Error updating usage: ", error);
+        toast({
+          variant: "destructive",
+          title: "Error",
+          description: "Could not update usage.",
+        });
+      }
+    }
   };
   
   const totalMonthlyCost = subscriptions.reduce((total, sub) => total + sub.cost, 0);
@@ -114,7 +165,11 @@ export default function Home() {
             </div>
           </div>
           
-          {viewMode === 'card' ? (
+          {isLoading ? (
+            <div className="col-span-full text-center py-12">
+              <p className="text-muted-foreground">Loading subscriptions...</p>
+            </div>
+          ) : viewMode === 'card' ? (
             <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 mb-8">
               {subscriptions.length > 0 ? (
                 subscriptions.map(sub => (
