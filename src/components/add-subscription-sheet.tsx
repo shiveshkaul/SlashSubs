@@ -13,6 +13,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription, SheetFo
 import { Calendar } from "@/components/ui/calendar"
 import { Calendar as CalendarIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
+import type { Subscription } from "@/lib/types"
 
 const formSchema = z.object({
   name: z.string().min(2, "Name must be at least 2 characters."),
@@ -25,20 +26,28 @@ type FormValues = z.infer<typeof formSchema>;
 interface AddSubscriptionSheetProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onAddSubscription: (data: FormValues) => void;
+  onSave: (data: any) => void;
+  subscription?: Subscription;
 }
 
-export default function AddSubscriptionSheet({ open, onOpenChange, onAddSubscription }: AddSubscriptionSheetProps) {
+export default function AddSubscriptionSheet({ open, onOpenChange, onSave, subscription }: AddSubscriptionSheetProps) {
+  const isEditing = !!subscription;
+
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: {
-      name: "",
-      cost: 0,
+      name: subscription?.name ?? "",
+      cost: subscription?.cost ?? 0,
+      renewalDate: subscription?.renewalDate,
     },
   })
 
   function onSubmit(data: FormValues) {
-    onAddSubscription(data)
+    if (isEditing) {
+      onSave({ ...subscription, ...data });
+    } else {
+      onSave(data)
+    }
     form.reset()
   }
 
@@ -49,8 +58,8 @@ export default function AddSubscriptionSheet({ open, onOpenChange, onAddSubscrip
     }}>
       <SheetContent>
         <SheetHeader>
-          <SheetTitle className="font-headline">Add New Subscription</SheetTitle>
-          <SheetDescription>Enter the details of your subscription to start tracking.</SheetDescription>
+          <SheetTitle className="font-headline">{isEditing ? 'Edit Subscription' : 'Add New Subscription'}</SheetTitle>
+          <SheetDescription>{isEditing ? 'Update the details of your subscription.' : 'Enter the details of your subscription to start tracking.'}</SheetDescription>
         </SheetHeader>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col h-full">
@@ -122,7 +131,7 @@ export default function AddSubscriptionSheet({ open, onOpenChange, onAddSubscrip
               />
             </div>
             <SheetFooter>
-                <Button type="submit">Save Subscription</Button>
+                <Button type="submit">{isEditing ? 'Save Changes' : 'Save Subscription'}</Button>
             </SheetFooter>
           </form>
         </Form>

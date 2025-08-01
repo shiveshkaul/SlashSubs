@@ -2,20 +2,22 @@
 
 import { useEffect, useState } from "react"
 import { differenceInDays, format } from "date-fns"
-import { Bell, Calendar, DollarSign, Trash2, TrendingUp } from "lucide-react"
+import { Bell, Calendar, DollarSign, Trash2, TrendingUp, MoreVertical, Pencil } from "lucide-react"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import type { Subscription } from "@/lib/types"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 
 interface SubscriptionCardProps {
   subscription: Subscription
+  onEdit: () => void;
   onDelete: (id: string) => void
   onUpdateUsage: (id: string, usageIndex: number, value: boolean) => void
 }
 
-export default function SubscriptionCard({ subscription, onDelete, onUpdateUsage }: SubscriptionCardProps) {
+export default function SubscriptionCard({ subscription, onEdit, onDelete, onUpdateUsage }: SubscriptionCardProps) {
   const [daysUntilRenewal, setDaysUntilRenewal] = useState(0);
 
   useEffect(() => {
@@ -31,18 +33,53 @@ export default function SubscriptionCard({ subscription, onDelete, onUpdateUsage
       <CardHeader>
         <div className="flex justify-between items-start">
             <CardTitle className="font-headline text-lg">{subscription.name}</CardTitle>
-            {isSoon && (
-                <TooltipProvider>
-                <Tooltip>
-                    <TooltipTrigger>
-                        <Bell className="h-5 w-5 text-primary animate-pulse" />
-                    </TooltipTrigger>
-                    <TooltipContent>
-                    <p>Renews in {daysUntilRenewal} {daysUntilRenewal === 1 ? 'day' : 'days'}</p>
-                    </TooltipContent>
-                </Tooltip>
-                </TooltipProvider>
-            )}
+            <div className="flex items-center gap-2">
+              {isSoon && (
+                  <TooltipProvider>
+                  <Tooltip>
+                      <TooltipTrigger>
+                          <Bell className="h-5 w-5 text-primary animate-pulse" />
+                      </TooltipTrigger>
+                      <TooltipContent>
+                      <p>Renews in {daysUntilRenewal} {daysUntilRenewal === 1 ? 'day' : 'days'}</p>
+                      </TooltipContent>
+                  </Tooltip>
+                  </TooltipProvider>
+              )}
+               <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="icon" className="h-6 w-6">
+                    <MoreVertical className="h-4 w-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onClick={onEdit}>
+                    <Pencil className="mr-2 h-4 w-4" />
+                    <span>Edit</span>
+                  </DropdownMenuItem>
+                  <AlertDialog>
+                      <AlertDialogTrigger asChild>
+                          <button className="relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none transition-colors focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50 w-full text-destructive hover:bg-destructive/10">
+                              <Trash2 className="mr-2 h-4 w-4" />
+                              <span>Delete</span>
+                          </button>
+                      </AlertDialogTrigger>
+                      <AlertDialogContent>
+                          <AlertDialogHeader>
+                              <AlertDialogTitle className="font-headline">Are you sure?</AlertDialogTitle>
+                              <AlertDialogDescription>
+                                  This will permanently delete your "{subscription.name}" subscription from your records.
+                              </AlertDialogDescription>
+                          </AlertDialogHeader>
+                          <AlertDialogFooter>
+                              <AlertDialogCancel>Cancel</AlertDialogCancel>
+                              <AlertDialogAction onClick={() => onDelete(subscription.id)} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">Delete</AlertDialogAction>
+                          </AlertDialogFooter>
+                      </AlertDialogContent>
+                  </AlertDialog>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
         </div>
         <CardDescription className="flex items-center gap-2 pt-2">
             <DollarSign className="h-4 w-4" />
@@ -83,25 +120,6 @@ export default function SubscriptionCard({ subscription, onDelete, onUpdateUsage
       </CardContent>
       <CardFooter className="flex justify-between items-center">
         <p className="text-xs text-muted-foreground">Added: {format(subscription.dateAdded, 'MMM yyyy')}</p>
-        <AlertDialog>
-            <AlertDialogTrigger asChild>
-                <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-destructive hover:bg-destructive/10 h-8 w-8 rounded-full">
-                    <Trash2 className="h-4 w-4" />
-                </Button>
-            </AlertDialogTrigger>
-            <AlertDialogContent>
-                <AlertDialogHeader>
-                    <AlertDialogTitle className="font-headline">Are you sure?</AlertDialogTitle>
-                    <AlertDialogDescription>
-                        This will permanently delete your "{subscription.name}" subscription from your records.
-                    </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                    <AlertDialogCancel>Cancel</AlertDialogCancel>
-                    <AlertDialogAction onClick={() => onDelete(subscription.id)} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">Delete</AlertDialogAction>
-                </AlertDialogFooter>
-            </AlertDialogContent>
-        </AlertDialog>
       </CardFooter>
     </Card>
   )

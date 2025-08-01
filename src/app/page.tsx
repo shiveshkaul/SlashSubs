@@ -7,7 +7,8 @@ import SubscriptionCard from '@/components/subscription-card';
 import AddSubscriptionSheet from '@/components/add-subscription-sheet';
 import SlashInsights from '@/components/slash-insights';
 import { Button } from '@/components/ui/button';
-import { Plus } from 'lucide-react';
+import { Plus, LayoutGrid, List } from 'lucide-react';
+import SubscriptionSummary from '@/components/subscription-summary';
 
 const initialSubscriptions: Subscription[] = [
   {
@@ -40,16 +41,35 @@ export default function Home() {
   const [subscriptions, setSubscriptions] = useState<Subscription[]>(initialSubscriptions);
   const [settings, setSettings] = useState<UserSettings>({ name: 'Alex', notificationsEnabled: true });
   const [isAddSheetOpen, setAddSheetOpen] = useState(false);
+  const [editingSubscription, setEditingSubscription] = useState<Subscription | undefined>(undefined);
+  const [viewMode, setViewMode] = useState<'card' | 'summary'>('card');
 
-  const addSubscription = (subscription: Omit<Subscription, 'id' | 'dateAdded' | 'usage'>) => {
+
+  const handleAddSubscription = (subscription: Omit<Subscription, 'id' | 'dateAdded' | 'usage'>) => {
     const newSubscription: Subscription = {
       ...subscription,
       id: crypto.randomUUID(),
       dateAdded: new Date(),
       usage: Array(7).fill(false),
     };
-    setSubscriptions(prev => [...prev, newSubscription]);
+    setSubscriptions(prev => [...prev, newSubscription].sort((a, b) => a.renewalDate.getTime() - b.renewalDate.getTime()));
     setAddSheetOpen(false);
+  };
+  
+  const handleUpdateSubscription = (subscription: Subscription) => {
+    setSubscriptions(prev => prev.map(s => s.id === subscription.id ? subscription : s).sort((a, b) => a.renewalDate.getTime() - b.renewalDate.getTime()));
+    setEditingSubscription(undefined);
+    setAddSheetOpen(false);
+  };
+
+  const openAddSheet = () => {
+    setEditingSubscription(undefined);
+    setAddSheetOpen(true);
+  }
+
+  const openEditSheet = (subscription: Subscription) => {
+    setEditingSubscription(subscription);
+    setAddSheetOpen(true);
   };
 
   const deleteSubscription = (id: string) => {
@@ -81,33 +101,59 @@ export default function Home() {
               <h1 className="text-3xl font-headline font-bold">Subscription Dashboard</h1>
               <p className="text-muted-foreground">Total Monthly Cost: ${totalMonthlyCost.toFixed(2)}</p>
             </div>
-            <Button onClick={() => setAddSheetOpen(true)}>
-              <Plus className="mr-2 h-4 w-4" /> Add Subscription
-            </Button>
+            <div className="flex items-center gap-2">
+              <Button variant="outline" size="icon" onClick={() => setViewMode('card')} className={viewMode === 'card' ? 'bg-primary text-primary-foreground' : ''}>
+                <LayoutGrid className="h-4 w-4" />
+              </Button>
+              <Button variant="outline" size="icon" onClick={() => setViewMode('summary')} className={viewMode === 'summary' ? 'bg-primary text-primary-foreground' : ''}>
+                <List className="h-4 w-4" />
+              </Button>
+              <Button onClick={openAddSheet}>
+                <Plus className="mr-2 h-4 w-4" /> Add Subscription
+              </Button>
+            </div>
           </div>
           
-          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 mb-8">
-            {subscriptions.length > 0 ? (
-              subscriptions.map(sub => (
-                <SubscriptionCard 
-                  key={sub.id} 
-                  subscription={sub} 
-                  onDelete={deleteSubscription} 
-                  onUpdateUsage={updateSubscriptionUsage}
-                />
-              ))
-            ) : (
-              <div className="col-span-full text-center py-12 bg-card rounded-lg">
-                <p className="text-muted-foreground text-lg font-medium">No subscriptions yet.</p>
-                <p className="text-muted-foreground mt-1">Click "Add Subscription" to get started!</p>
-              </div>
-            )}
-          </div>
+          {viewMode === 'card' ? (
+            <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 mb-8">
+              {subscriptions.length > 0 ? (
+                subscriptions.map(sub => (
+                  <SubscriptionCard 
+                    key={sub.id} 
+                    subscription={sub}
+                    onEdit={() => openEditSheet(sub)}
+                    onDelete={deleteSubscription} 
+                    onUpdateUsage={updateSubscriptionUsage}
+                  />
+                ))
+              ) : (
+                <div className="col-span-full text-center py-12 bg-card rounded-lg">
+                  <p className="text-muted-foreground text-lg font-medium">No subscriptions yet.</p>
+                  <p className="text-muted-foreground mt-1">Click "Add Subscription" to get started!</p>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="mb-8">
+              <SubscriptionSummary 
+                subscriptions={subscriptions}
+                onEdit={openEditSheet}
+                onDelete={deleteSubscription}
+              />
+            </div>
+          )}
+
 
           <SlashInsights subscriptions={subscriptions} />
         </div>
       </main>
-      <AddSubscriptionSheet open={isAddSheetOpen} onOpenChange={setAddSheetOpen} onAddSubscription={addSubscription} />
+      <AddSubscriptionSheet 
+        key={editingSubscription?.id ?? 'add'}
+        open={isAddSheetOpen} 
+        onOpenChange={setAddSheetOpen}
+        onSave={editingSubscription ? handleUpdateSubscription : handleAddSubscription}
+        subscription={editingSubscription}
+      />
     </div>
   );
 }
