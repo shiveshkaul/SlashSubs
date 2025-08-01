@@ -10,9 +10,6 @@ async function getAlerts(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const unread = searchParams.get('unread') === 'true';
 
-  // This query relies on Firestore security rules to ensure a user can only access alerts
-  // for subscriptions they own. The rules check if alert.subId's subscription has the correct userId.
-  
   // First, get all subscriptions for the user
   const subsSnapshot = await db.collection('subscriptions').where('userId', '==', userId).get();
   if (subsSnapshot.empty) {
@@ -32,10 +29,12 @@ async function getAlerts(req: NextRequest) {
   const alertsSnapshot = await alertsQuery.get();
   const alerts = alertsSnapshot.docs.map(doc => {
       const data = doc.data();
+      // Safely handle timestamp conversion
+      const timestamp = data.timestamp?.toDate ? data.timestamp.toDate().toISOString() : new Date().toISOString();
       return { 
           id: doc.id, 
           ...data,
-          timestamp: data.timestamp.toDate().toISOString()
+          timestamp,
         };
     });
 
