@@ -1,0 +1,108 @@
+"use client"
+
+import { useEffect, useState } from "react"
+import { differenceInDays, format } from "date-fns"
+import { Bell, Calendar, DollarSign, Trash2, TrendingUp } from "lucide-react"
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
+import { Button } from "@/components/ui/button"
+import type { Subscription } from "@/lib/types"
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog"
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
+
+interface SubscriptionCardProps {
+  subscription: Subscription
+  onDelete: (id: string) => void
+  onUpdateUsage: (id: string, usageIndex: number, value: boolean) => void
+}
+
+export default function SubscriptionCard({ subscription, onDelete, onUpdateUsage }: SubscriptionCardProps) {
+  const [daysUntilRenewal, setDaysUntilRenewal] = useState(0);
+
+  useEffect(() => {
+    setDaysUntilRenewal(differenceInDays(subscription.renewalDate, new Date()));
+  }, [subscription.renewalDate]);
+
+  const isSoon = daysUntilRenewal <= 7 && daysUntilRenewal >= 0;
+
+  const weekDays = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+
+  return (
+    <Card className="flex flex-col hover:shadow-lg hover:border-primary/50 transition-all duration-300">
+      <CardHeader>
+        <div className="flex justify-between items-start">
+            <CardTitle className="font-headline text-lg">{subscription.name}</CardTitle>
+            {isSoon && (
+                <TooltipProvider>
+                <Tooltip>
+                    <TooltipTrigger>
+                        <Bell className="h-5 w-5 text-primary animate-pulse" />
+                    </TooltipTrigger>
+                    <TooltipContent>
+                    <p>Renews in {daysUntilRenewal} {daysUntilRenewal === 1 ? 'day' : 'days'}</p>
+                    </TooltipContent>
+                </Tooltip>
+                </TooltipProvider>
+            )}
+        </div>
+        <CardDescription className="flex items-center gap-2 pt-2">
+            <DollarSign className="h-4 w-4" />
+            <span>${subscription.cost.toFixed(2)} / month</span>
+        </CardDescription>
+        <CardDescription className="flex items-center gap-2">
+            <Calendar className="h-4 w-4" />
+            <span>Renews on {format(subscription.renewalDate, 'MMM d, yyyy')}</span>
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="flex-grow">
+        <div className="space-y-2">
+            <h4 className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                <TrendingUp className="h-4 w-4" /> Weekly Usage
+            </h4>
+            <div className="flex justify-between items-center gap-1">
+            <TooltipProvider>
+                {subscription.usage.map((used, index) => (
+                    <Tooltip key={index}>
+                    <TooltipTrigger asChild>
+                        <button 
+                            onClick={() => onUpdateUsage(subscription.id, index, !used)}
+                            className={`h-7 w-7 rounded-md flex items-center justify-center transition-colors ${
+                                used ? 'bg-primary/80 text-primary-foreground' : 'bg-muted hover:bg-muted/80'
+                            }`}
+                        >
+                            <span className="text-xs font-bold">{weekDays[index]}</span>
+                        </button>
+                    </TooltipTrigger>
+                    <TooltipContent>
+                        <p>{used ? 'Used' : 'Not used'}</p>
+                    </TooltipContent>
+                    </Tooltip>
+                ))}
+            </TooltipProvider>
+            </div>
+        </div>
+      </CardContent>
+      <CardFooter className="flex justify-between items-center">
+        <p className="text-xs text-muted-foreground">Added: {format(subscription.dateAdded, 'MMM yyyy')}</p>
+        <AlertDialog>
+            <AlertDialogTrigger asChild>
+                <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-destructive hover:bg-destructive/10 h-8 w-8 rounded-full">
+                    <Trash2 className="h-4 w-4" />
+                </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+                <AlertDialogHeader>
+                    <AlertDialogTitle className="font-headline">Are you sure?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                        This will permanently delete your "{subscription.name}" subscription from your records.
+                    </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                    <AlertDialogAction onClick={() => onDelete(subscription.id)} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">Delete</AlertDialogAction>
+                </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
+      </CardFooter>
+    </Card>
+  )
+}
