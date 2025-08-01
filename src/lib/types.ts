@@ -17,6 +17,7 @@ export type Subscription = {
 };
 
 export type UserPreferences = {
+    notificationsEnabled?: boolean;
     gmailConsent?: boolean;
     gmailToken?: string; // Encrypted
     outlookConsent?: boolean;
@@ -25,10 +26,6 @@ export type UserPreferences = {
     plaidAccessToken?: string; // Encrypted
     calendarConsent?: boolean;
     calendarToken?: string; // Encrypted
-    notifications?: {
-        email?: boolean;
-        sms?: boolean;
-    }
 }
 
 export type User = {

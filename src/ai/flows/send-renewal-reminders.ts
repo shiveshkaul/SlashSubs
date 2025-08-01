@@ -1,16 +1,16 @@
 'use server';
 
 /**
- * @fileOverview A flow that sends renewal reminders for subscriptions.
+ * @fileOverview A flow that sends renewal reminders for subscriptions and creates alerts.
  *
- * - sendRenewalReminders - A function that checks for upcoming renewals and sends reminders.
+ * - sendRenewalReminders - A function that checks for upcoming renewals, creates alerts, and sends reminders.
  */
 
 import { ai } from '@/ai/genkit';
 import { z } from 'genkit';
 import { db } from '@/lib/firebase';
-import { collection, getDocs, query, where, Timestamp, doc, getDoc } from 'firebase/firestore';
-import { Subscription } from '@/lib/types';
+import { collection, getDocs, query, where, Timestamp, doc, getDoc, addDoc } from 'firebase/firestore';
+import type { Subscription, User } from '@/lib/types';
 
 // This tool simulates sending an email. In a real application, you would
 // integrate an email service like SendGrid, Mailgun, etc.
@@ -63,6 +63,7 @@ export const sendRenewalRemindersFlow = ai.defineFlow(
   {
     name: 'sendRenewalRemindersFlow',
     outputSchema: z.object({
+      alertsCreated: z.number(),
       remindersSent: z.number(),
       errors: z.array(z.string()),
     }),
@@ -70,6 +71,7 @@ export const sendRenewalRemindersFlow = ai.defineFlow(
   },
   async () => {
     let remindersSent = 0;
+    let alertsCreated = 0;
     const errors: string[] = [];
 
     try {
@@ -79,31 +81,62 @@ export const sendRenewalRemindersFlow = ai.defineFlow(
       const q = query(
         collection(db, 'subscriptions'),
         where('renewalDate', '<=', Timestamp.fromDate(sevenDaysFromNow)),
-        where('renewalDate', '>=', Timestamp.fromDate(new Date()))
+        where('renewalDate', '>=', Timestamp.fromDate(today))
       );
 
       const querySnapshot = await getDocs(q);
       
       if (querySnapshot.empty) {
         console.log("No subscriptions renewing within 7 days.");
-        return { remindersSent: 0, errors: [] };
+        return { alertsCreated: 0, remindersSent: 0, errors: [] };
       }
 
       for (const subDoc of querySnapshot.docs) {
-        const sub = subDoc.data() as Subscription;
+        const sub = { id: subDoc.id, ...subDoc.data() } as Subscription;
         
-        // Fetch user to check notification settings
         const userDocRef = doc(db, 'users', sub.userId);
         const userDoc = await getDoc(userDocRef);
 
-        if (!userDoc.exists() || !userDoc.data()?.notificationsEnabled) {
+        if (!userDoc.exists()) {
+            console.log(`User ${sub.userId} not found.`);
+            continue;
+        }
+
+        const userData = userDoc.data() as User;
+        const renewalDate = (sub.renewalDate as unknown as Timestamp).toDate();
+        const daysUntilRenewal = Math.ceil((renewalDate.getTime() - new Date().getTime()) / (1000 * 3600 * 24));
+        const alertMessage = `Your subscription for ${sub.name} will renew for $${sub.cost.toFixed(2)} in ${daysUntilRenewal} days.`;
+
+        // 1. Create an alert in Firestore
+        try {
+          const alertExistsQuery = query(
+            collection(db, 'alerts'),
+            where('subId', '==', sub.id),
+            where('message', '==', alertMessage)
+          );
+          const existingAlerts = await getDocs(alertExistsQuery);
+
+          if(existingAlerts.empty){
+            await addDoc(collection(db, 'alerts'), {
+              subId: sub.id,
+              userId: sub.userId,
+              type: 'renewal',
+              message: alertMessage,
+              timestamp: Timestamp.now(),
+              read: false,
+            });
+            alertsCreated++;
+          }
+        } catch(e) {
+          console.error(`Error creating alert for ${sub.name}`, e);
+          errors.push(`Error creating alert for ${sub.name}`);
+        }
+
+        // 2. Send email notification if enabled
+        if (!userData.prefs?.notificationsEnabled) {
             console.log(`Skipping notification for ${sub.name} for user ${sub.userId} (notifications disabled).`);
             continue;
         }
-        
-        const userData = userDoc.data();
-        const renewalDate = (sub.renewalDate as unknown as Timestamp).toDate();
-        const daysUntilRenewal = Math.ceil((renewalDate.getTime() - new Date().getTime()) / (1000 * 3600 * 24));
         
         try {
             const {output: emailBody} = await prompt({
@@ -130,38 +163,23 @@ export const sendRenewalRemindersFlow = ai.defineFlow(
                  errors.push(`Could not generate email body or user email missing for ${sub.name}.`);
             }
         } catch(e) {
-            console.error(`Error processing subscription ${sub.name}`, e);
-            errors.push(`Error processing subscription ${sub.name}`);
+            console.error(`Error processing email for subscription ${sub.name}`, e);
+            errors.push(`Error processing email for subscription ${sub.name}`);
         }
       }
 
-      return { remindersSent, errors };
+      return { alertsCreated, remindersSent, errors };
 
     } catch (error) {
       console.error('Error fetching subscriptions for reminders:', error);
       return {
+        alertsCreated: 0,
         remindersSent: 0,
         errors: ['Failed to fetch subscriptions from the database.'],
       };
     }
   }
 );
-
-
-// To make this run automatically, you would need to set up a scheduler (like a cron job)
-// to call this flow periodically. For example:
-/*
-import { run } from 'genkit';
-
-// This would be run by your scheduler (e.g., every day at 9 AM)
-run(sendRenewalRemindersFlow)
-  .then(({ remindersSent, errors }) => {
-    console.log(`Sent ${remindersSent} reminders.`);
-    if (errors.length > 0) {
-      console.error('Errors:', errors);
-    }
-  });
-*/
 
 export async function sendRenewalReminders() {
     return await sendRenewalRemindersFlow();

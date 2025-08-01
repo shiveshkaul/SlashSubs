@@ -14,6 +14,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import NotificationBell from './notification-bell';
 
 
 interface AppHeaderProps {
@@ -50,6 +51,8 @@ export default function AppHeader({ user }: AppHeaderProps) {
         </Link>
         <div className="flex items-center gap-4">
           {user ? (
+            <>
+             <NotificationBell user={user} />
              <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="ghost" className="relative h-8 w-8 rounded-full">
@@ -88,6 +91,7 @@ export default function AppHeader({ user }: AppHeaderProps) {
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
+            </>
           ) : (
             <Button asChild>
                 <Link href="/login">Login</Link>

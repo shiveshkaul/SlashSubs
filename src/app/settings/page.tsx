@@ -14,16 +14,13 @@ import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { useToast } from "@/hooks/use-toast";
+import type { UserPreferences } from '@/lib/types';
 
-
-interface UserDBSettings {
-  notificationsEnabled?: boolean;
-}
 
 export default function SettingsPage() {
   const [user, loading, error] = useAuthState(auth);
   const router = useRouter();
-  const [settings, setSettings] = useState<UserDBSettings>({});
+  const [prefs, setPrefs] = useState<UserPreferences>({});
   const [isSaving, setIsSaving] = useState(false);
   const { toast } = useToast();
 
@@ -36,10 +33,10 @@ export default function SettingsPage() {
   useEffect(() => {
     const fetchSettings = async () => {
       if (user) {
-        const settingsDocRef = doc(db, 'users', user.uid);
-        const settingsDoc = await getDoc(settingsDocRef);
-        if (settingsDoc.exists()) {
-          setSettings(settingsDoc.data() as UserDBSettings);
+        const userDocRef = doc(db, 'users', user.uid);
+        const userDoc = await getDoc(userDocRef);
+        if (userDoc.exists()) {
+          setPrefs(userDoc.data()?.prefs || {});
         }
       }
     };
@@ -47,16 +44,16 @@ export default function SettingsPage() {
   }, [user]);
 
   const handleNotificationsChange = (checked: boolean) => {
-    setSettings(prev => ({ ...prev, notificationsEnabled: checked }));
+    setPrefs(prev => ({ ...prev, notificationsEnabled: checked }));
   };
 
   const handleSave = async () => {
       if (!user) return;
       setIsSaving(true);
       try {
-        const settingsDocRef = doc(db, 'users', user.uid);
-        await setDoc(settingsDocRef, {
-            ...settings
+        const userDocRef = doc(db, 'users', user.uid);
+        await setDoc(userDocRef, {
+            prefs
         }, { merge: true });
 
         toast({
@@ -110,7 +107,7 @@ export default function SettingsPage() {
                     </div>
                     <Switch
                     id="notifications"
-                    checked={settings.notificationsEnabled ?? false}
+                    checked={prefs.notificationsEnabled ?? false}
                     onCheckedChange={handleNotificationsChange}
                     />
                 </div>
