@@ -6,14 +6,13 @@ import { useRouter } from 'next/navigation';
 import { auth, db } from '@/lib/firebase';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import AppHeader from '@/components/app-header';
-import { Loader2, Sparkles, Check, Link, Banknote, Mail } from 'lucide-react';
+import { Loader2, Sparkles, Check, CreditCard, Mail } from 'lucide-react';
 import { Switch } from '@/components/ui/switch';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { useToast } from "@/hooks/use-toast";
 import type { UserPreferences } from '@/lib/types';
 import PlaidLink from '@/components/plaid-link';
-import { Separator } from '@/components/ui/separator';
 
 export default function SettingsPage() {
   const [user, loading, error] = useAuthState(auth);
@@ -136,7 +135,7 @@ export default function SettingsPage() {
             <CardContent className="space-y-4">
                  <div className="flex items-center justify-between rounded-lg border p-4">
                     <div className="flex items-center gap-4">
-                        <Banknote className="h-6 w-6 text-primary" />
+                        <CreditCard className="h-6 w-6 text-primary" />
                         <div className="space-y-0.5">
                             <label className="text-base font-medium">Financial Accounts</label>
                             <p className="text-sm text-muted-foreground">

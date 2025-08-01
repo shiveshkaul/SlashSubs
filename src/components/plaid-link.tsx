@@ -16,9 +16,11 @@ interface PlaidLinkProps {
 const PlaidLink: React.FC<PlaidLinkProps> = ({ onPlaidSuccess }) => {
   const [user] = useAuthState(auth);
   const [linkToken, setLinkToken] = useState<string | null>(null);
+  const [isPlaidLoading, setIsPlaidLoading] = useState(false);
   const { toast } = useToast();
 
   const getLinkToken = useCallback(async () => {
+    setIsPlaidLoading(true);
     try {
       const authToken = await user?.getIdToken();
       if (!authToken) throw new Error("User not authenticated");
@@ -41,6 +43,8 @@ const PlaidLink: React.FC<PlaidLinkProps> = ({ onPlaidSuccess }) => {
         title: 'Plaid Error',
         description: 'Could not initialize Plaid link.',
       });
+    } finally {
+        setIsPlaidLoading(false);
     }
   }, [user, toast]);
   
@@ -51,6 +55,7 @@ const PlaidLink: React.FC<PlaidLinkProps> = ({ onPlaidSuccess }) => {
   }, [user, getLinkToken]);
 
   const onSuccess = useCallback<PlaidLinkOnSuccess>(async (public_token, metadata) => {
+    setIsPlaidLoading(true);
     try {
         const authToken = await user?.getIdToken();
         if (!authToken) throw new Error("User not authenticated");
@@ -75,6 +80,8 @@ const PlaidLink: React.FC<PlaidLinkProps> = ({ onPlaidSuccess }) => {
         title: 'Plaid Error',
         description: 'Failed to link your account.',
       });
+    } finally {
+        setIsPlaidLoading(false);
     }
   }, [user, toast, onPlaidSuccess]);
 
@@ -83,18 +90,17 @@ const PlaidLink: React.FC<PlaidLinkProps> = ({ onPlaidSuccess }) => {
     onSuccess,
   };
 
-  const { open, ready, loading } = usePlaidLink(config);
+  const { open, ready } = usePlaidLink(config);
 
-  if (!linkToken) {
+  if (!linkToken || isPlaidLoading) {
     return <Button disabled><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Loading...</Button>;
   }
 
   return (
-    <Button onClick={() => open()} disabled={!ready || loading}>
+    <Button onClick={() => open()} disabled={!ready}>
       Connect Bank
     </Button>
   );
 };
 
 export default PlaidLink;
-
