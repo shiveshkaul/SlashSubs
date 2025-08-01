@@ -17,21 +17,28 @@ async function getSubscriptions(req: NextRequest) {
   if (filter) {
     query = query.where('category', '==', filter);
   }
+  
+  // Apply sorting
   if (sort) {
     query = query.orderBy('renewalDate', sort === 'asc' ? 'asc' : 'desc');
   } else {
+    // Default sort by renewalDate if no sort is specified
     query = query.orderBy('renewalDate', 'asc');
   }
+
 
   const snapshot = await query.get();
   const data = snapshot.docs.map(doc => {
     const docData = doc.data();
+    // Safely handle timestamp conversions
+    const renewalDate = docData.renewalDate?.toDate ? docData.renewalDate.toDate().toISOString() : new Date().toISOString();
+    const dateAdded = docData.dateAdded?.toDate ? docData.dateAdded.toDate().toISOString() : new Date().toISOString();
+
     return { 
       id: doc.id, 
       ...docData,
-      // Convert Firestore Timestamps to ISO strings
-      renewalDate: docData.renewalDate.toDate().toISOString(),
-      dateAdded: docData.dateAdded.toDate().toISOString(),
+      renewalDate,
+      dateAdded,
     };
   });
 
