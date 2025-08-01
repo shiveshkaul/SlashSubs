@@ -1,0 +1,23 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Users can read and update their own user document.
+    // New users can be created.
+    match /users/{userId} {
+      allow read, update: if request.auth != null && request.auth.uid == userId;
+      allow create: if request.auth != null;
+    }
+
+    // Users can read, create, and update their own subscriptions.
+    match /subscriptions/{subId} {
+      allow read, write: if request.auth != null && request.resource.data.userId == request.auth.uid;
+    }
+    
+    // Users can read and update their own alerts.
+    // Alerts are created by backend functions, so no client creation allowed.
+    match /alerts/{alertId} {
+      allow read, write: if request.auth != null && get(/databases/$(database)/documents/subscriptions/$(request.resource.data.subId)).data.userId == request.auth.uid;
+      allow create: if false;
+    }
+  }
+}
