@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import admin from '@/lib/firebase-admin';
-import { verifyAuth, handleError, ApiError } from '@/lib/api-utils';
+import { apiHandler, verifyAuth, ApiError } from '@/lib/api-utils';
 
 const db = admin.firestore();
 
 // POST /api/alerts/[id]/read - Mark an alert as read
-export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
-  try {
+async function markAlertAsRead(req: NextRequest, { params }: { params: { id: string } }) {
+  
     const userId = await verifyAuth(req);
     const alertRef = db.collection('alerts').doc(params.id);
     const alertDoc = await alertRef.get();
@@ -15,6 +15,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
         throw new ApiError(404, "Alert not found");
     }
 
+    // Verify ownership via the subscription document
     const subRef = db.collection('subscriptions').doc(alertDoc.data()?.subId);
     const subDoc = await subRef.get();
     
@@ -25,7 +26,6 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     await alertRef.update({ read: true });
 
     return NextResponse.json({ success: true });
-  } catch (error) {
-    return handleError(error);
-  }
 }
+
+export const POST = apiHandler(markAlertAsRead);

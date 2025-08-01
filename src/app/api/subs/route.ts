@@ -1,38 +1,45 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import admin from '@/lib/firebase-admin';
-import { verifyAuth, validateBody, sanitize, handleError, ApiError } from '@/lib/api-utils';
+import { apiHandler, verifyAuth, validateBody, sanitize, ApiError } from '@/lib/api-utils';
 
 const db = admin.firestore();
 
 // GET /api/subs - Fetch user's subscriptions
-export async function GET(req: NextRequest) {
-  try {
-    const userId = await verifyAuth(req);
-    const { searchParams } = new URL(req.url);
-    const filter = searchParams.get('filter');
-    const sort = searchParams.get('sort');
+async function getSubscriptions(req: NextRequest) {
+  const userId = await verifyAuth(req);
+  const { searchParams } = new URL(req.url);
+  const filter = searchParams.get('filter');
+  const sort = searchParams.get('sort');
 
-    let query: admin.firestore.Query = db.collection('subscriptions').where('userId', '==', userId);
+  let query: admin.firestore.Query = db.collection('subscriptions').where('userId', '==', userId);
 
-    if (filter) {
-      query = query.where('category', '==', filter);
-    }
-    if (sort) {
-      query = query.orderBy('renewalDate', sort === 'asc' ? 'asc' : 'desc');
-    }
-
-    const snapshot = await query.get();
-    const data = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-
-    return NextResponse.json(data);
-  } catch (error) {
-    return handleError(error);
+  if (filter) {
+    query = query.where('category', '==', filter);
   }
+  if (sort) {
+    query = query.orderBy('renewalDate', sort === 'asc' ? 'asc' : 'desc');
+  } else {
+    query = query.orderBy('renewalDate', 'asc');
+  }
+
+  const snapshot = await query.get();
+  const data = snapshot.docs.map(doc => {
+    const docData = doc.data();
+    return { 
+      id: doc.id, 
+      ...docData,
+      // Convert Firestore Timestamps to ISO strings
+      renewalDate: docData.renewalDate.toDate().toISOString(),
+      dateAdded: docData.dateAdded.toDate().toISOString(),
+    };
+  });
+
+  return NextResponse.json(data);
 }
 
 // POST /api/subs - Add a new subscription
-export async function POST(req: NextRequest) {
+async function addSubscription(req: NextRequest) {
     const subSchema = z.object({
         name: z.string().min(2, "Name must be at least 2 characters."),
         cost: z.coerce.number().positive("Cost must be a positive number."),
@@ -43,25 +50,31 @@ export async function POST(req: NextRequest) {
         notes: z.string().optional(),
     });
 
-  try {
-    const userId = await verifyAuth(req);
-    const rawBody = await validateBody(req, subSchema);
-    const sanitizedBody = sanitize(rawBody);
+  const userId = await verifyAuth(req);
+  const rawBody = await validateBody(req, subSchema);
+  const sanitizedBody = sanitize(rawBody);
 
-    const newSub = {
-      ...sanitizedBody,
-      userId,
-      renewalDate: admin.firestore.Timestamp.fromDate(new Date(sanitizedBody.renewalDate)),
-      dateAdded: admin.firestore.Timestamp.now(),
-      status: 'active',
-      detectedVia: 'manual',
-      usage: Array(7).fill(false)
-    };
+  const newSubData = {
+    ...sanitizedBody,
+    userId,
+    renewalDate: admin.firestore.Timestamp.fromDate(new Date(sanitizedBody.renewalDate)),
+    dateAdded: admin.firestore.Timestamp.now(),
+    status: 'active',
+    detectedVia: 'manual',
+    usage: Array(7).fill(false)
+  };
 
-    const docRef = await db.collection('subscriptions').add(newSub);
-
-    return NextResponse.json({ id: docRef.id, ...newSub }, { status: 201 });
-  } catch (error) {
-    return handleError(error);
-  }
+  const docRef = await db.collection('subscriptions').add(newSubData);
+  const newSub = await docRef.get();
+  const newSubDoc = newSub.data()
+  
+  return NextResponse.json({ 
+    id: docRef.id, 
+    ...newSubDoc,
+    renewalDate: (newSubDoc?.renewalDate as admin.firestore.Timestamp).toDate().toISOString(),
+    dateAdded: (newSubDoc?.dateAdded as admin.firestore.Timestamp).toDate().toISOString(),
+  }, { status: 201 });
 }
+
+export const GET = apiHandler(getSubscriptions);
+export const POST = apiHandler(addSubscription);
